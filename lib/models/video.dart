@@ -162,30 +162,3 @@ class Video {
         'watchLater': watchLater,
       };
 }
-
-/// An entry queued for offline replay when network was unavailable.
-class PendingImport {
-  final String url;
-  final bool isChannel;
-  final DateTime timestamp;
-
-  const PendingImport({
-    required this.url,
-    required this.isChannel,
-    required this.timestamp,
-  });
-
-  Map<String, dynamic> toJson() => {
-        'url': url,
-        'isChannel': isChannel,
-        'timestamp': timestamp.millisecondsSinceEpoch,
-      };
-
-  factory PendingImport.fromJson(Map<String, dynamic> json) => PendingImport(
-        url: json['url'] as String,
-        isChannel: json['isChannel'] as bool? ?? false,
-        timestamp: DateTime.fromMillisecondsSinceEpoch(
-          (json['timestamp'] as num?)?.toInt() ?? 0,
-        ),
-      );
-}

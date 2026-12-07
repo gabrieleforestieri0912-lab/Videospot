@@ -26,14 +26,6 @@ class GalleryScreen extends ConsumerStatefulWidget {
 class _GalleryScreenState extends ConsumerState<GalleryScreen> {
   _Filter _filter = _Filter.all;
 
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      await ref.read(libraryProvider.notifier).flushQueue();
-    });
-  }
-
   void _play(Video video, List<Video> queue) {
     // Start loading in the background and open the player immediately:
     // resolving the stream URL can take seconds, and blocking the tap on it

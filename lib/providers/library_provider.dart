@@ -77,7 +77,8 @@ class LibraryController extends AsyncNotifier<List<Video>> {
   /// - `success`, with `count` (videos added);
   /// - `limit`: the free plan's hourly allowance is used up (server check);
   /// - `not_found`: the link does not lead to a video or channel;
-  /// - `queued`: a network error, nothing was saved.
+  /// - `network_error`: the request failed (usually no connection);
+  ///   nothing was saved and nothing will be retried.
   Future<Map<String, dynamic>> importUrl(
     String url, {
     bool isChannel = false,
@@ -108,7 +109,7 @@ class LibraryController extends AsyncNotifier<List<Video>> {
     } on yt.VideoUnavailableException {
       return {'status': 'not_found'};
     } catch (_) {
-      return {'status': 'queued'};
+      return {'status': 'network_error'};
     }
   }
 
@@ -171,10 +172,5 @@ class LibraryController extends AsyncNotifier<List<Video>> {
       duration: duration,
       touchLastPlayed: touchLastPlayed,
     );
-  }
-
-  Future<void> flushQueue() async {
-    // Minimal implementation - drain pending imports
-    await refresh();
   }
 }

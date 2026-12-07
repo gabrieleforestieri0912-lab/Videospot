@@ -26,7 +26,6 @@ lib/
 │   ├── supabase_service.dart     # typed CRUD around postgres
 │   ├── youtube_service.dart      # URL parsing + metadata extraction
 │   ├── youtube_audio_handler.dart# the heart: just_audio + lockscreen wiring
-│   ├── import_queue_service.dart # offline-safe import queue (SharedPreferences)
 │   └── storage_service.dart      # small user prefs (speed, repeat, shuffle)
 ├── providers/                    # Riverpod: auth, library, playlists, player…
 ├── widgets/                      # GradientBackground, MiniPlayer, VideoTile, …

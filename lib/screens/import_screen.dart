@@ -93,9 +93,12 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
           setState(() => _hint = _isChannel
               ? 'Non troviamo questo canale. Copia il link dalla pagina del canale e riprova.'
               : 'Questo link non porta a un video disponibile. Controlla che sia pubblico e riprova.');
-        default:
+        case 'network_error':
           setState(() => _hint =
               'Connessione non riuscita. Controlla la rete e riprova.');
+        default:
+          setState(() => _hint =
+              'Importazione non riuscita. Controlla la connessione e riprova.');
       }
     } catch (_) {
       if (mounted) {
