@@ -27,9 +27,22 @@ class SubscriptionPlan {
       interval: (row['interval'] as String?) ?? 'month',
       features:
           ((row['features'] as List?) ?? const []).map((e) => e.toString()).toList(),
-      highlight: name.toLowerCase().contains('premium'),
+      highlight: ((row['price'] as num?) ?? 0) > 0,
     );
   }
+
+  bool get isYearly => interval == 'year';
+
+  /// "4,99 €" (no interval).
+  String get displayAmount {
+    if (price == 0) return 'Gratis';
+    final fixed = price.toStringAsFixed(2).replaceAll('.', ',');
+    return currency.toUpperCase() == 'EUR' ? '$fixed €' : '$fixed $currency';
+  }
+
+  /// "4,99 € al mese".
+  String get displayPeriod =>
+      price == 0 ? 'Gratis' : '$displayAmount ${isYearly ? 'all’anno' : 'al mese'}';
 
   String get displayPrice {
     if (price == 0) return 'Free';

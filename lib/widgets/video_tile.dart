@@ -1,364 +1,195 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shimmer/shimmer.dart';
 
 import '../models/video.dart';
+import '../providers/audio_providers.dart';
+import '../services/youtube_audio_handler.dart';
 import '../theme/app_colors.dart';
+import '../theme/app_theme.dart';
+import '../theme/app_type.dart';
+import 'artwork.dart';
+import 'now_playing_bars.dart';
 
-/// A horizontal video row used inside gallery / search / playlists screens.
-class VideoTile extends StatelessWidget {
+/// `true` while [video] is the item loaded in the audio handler, and whether
+/// it is currently playing.
+(bool current, bool playing) _nowPlaying(WidgetRef ref, Video video) {
+  final item = ref.watch(currentMediaItemProvider).value;
+  final current = item is YtMediaItem && item.video.id == video.id;
+  final playing =
+      current && (ref.watch(playbackStateProvider).value?.playing ?? false);
+  return (current, playing);
+}
+
+/// One row of the library / playlist lists. No card around it: the artwork
+/// carries the row, the text sits on the black.
+class VideoTile extends ConsumerWidget {
   const VideoTile({
     super.key,
     required this.video,
     required this.onTap,
-    this.onFavoriteToggle,
+    this.onMore,
     this.onLongPress,
-    this.showChannel = true,
   });
 
   final Video video;
   final VoidCallback onTap;
-  final VoidCallback? onFavoriteToggle;
+  final VoidCallback? onMore;
   final VoidCallback? onLongPress;
-  final bool showChannel;
 
   @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(14),
-        onTap: onTap,
-        onLongPress: onLongPress,
-        child: Container(
-          padding: const EdgeInsets.all(10),
-          decoration: BoxDecoration(
-            color: AppColors.carbon,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: AppColors.border, width: 0.8),
-          ),
-          child: Row(
-            children: [
-              _Thumbnail(video: video),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.center,
+  Widget build(BuildContext context, WidgetRef ref) {
+    final (current, playing) = _nowPlaying(ref, video);
+    final progress = video.completed
+        ? 1.0
+        : (video.progressDuration > 0
+            ? (video.progressPosition / video.progressDuration).clamp(0.0, 1.0)
+            : 0.0);
+
+    return InkWell(
+      onTap: onTap,
+      onLongPress: onLongPress,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 8, 8, 8),
+        child: Row(
+          children: [
+            SizedBox(
+              width: 128,
+              child: AspectRatio(
+                aspectRatio: 16 / 9,
+                child: Stack(
+                  fit: StackFit.expand,
                   children: [
-                    Text(
-                      video.title,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: AppColors.white,
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.w600,
-                        height: 1.2,
-                      ),
-                    ),
-                    if (showChannel) ...[
-                      const SizedBox(height: 4),
-                      Text(
-                        video.channelName,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: AppColors.purple200,
-                          fontSize: 12.5,
+                    Artwork(url: video.thumbnailUrl),
+                    if (progress > 0)
+                      Positioned(
+                        left: 0,
+                        right: 0,
+                        bottom: 0,
+                        child: ClipRRect(
+                          borderRadius: const BorderRadius.vertical(
+                            bottom: Radius.circular(8),
+                          ),
+                          child: LinearProgressIndicator(
+                            value: progress,
+                            minHeight: 3,
+                            color: AppColors.paper,
+                            backgroundColor:
+                                AppColors.black.withValues(alpha: 0.5),
+                          ),
                         ),
                       ),
-                    ],
-                    Row(
-                      children: [
-                        if (video.durationSeconds > 0) ...[
-                          const Icon(
-                            Icons.schedule_outlined,
-                            size: 13,
-                            color: AppColors.textMuted,
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            video.formattedDuration,
-                            style: const TextStyle(
-                              color: AppColors.textMuted,
-                              fontSize: 12,
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                        ],
-                        if (video.progressPosition > 0 &&
-                            video.progressDuration > 0) ...[
-                          const Icon(
-                            Icons.play_circle_outline,
-                            size: 13,
-                            color: AppColors.purple300,
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            _progressLabel(video),
-                            style: const TextStyle(
-                              color: AppColors.purple300,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
                   ],
                 ),
               ),
-              if (onFavoriteToggle != null)
-                IconButton(
-                  onPressed: onFavoriteToggle,
-                  icon: Icon(
-                    video.isFavorite
-                        ? Icons.favorite
-                        : Icons.favorite_border,
-                    color: video.isFavorite
-                        ? AppColors.warning
-                        : AppColors.purple300,
-                  ),
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  static String _progressLabel(Video v) {
-    if (v.completed) return 'Played';
-    final pct =
-        ((v.progressPosition / v.progressDuration) * 100).clamp(0, 100).toInt();
-    return '$pct% played';
-  }
-}
-
-class _Thumbnail extends StatelessWidget {
-  const _Thumbnail({required this.video});
-  final Video video;
-
-  @override
-  Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(10),
-      child: SizedBox(
-        width: 116,
-        height: 70,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            if (video.thumbnailUrl.isNotEmpty)
-              CachedNetworkImage(
-                imageUrl: video.thumbnailUrl,
-                fit: BoxFit.cover,
-                placeholder: (_, __) => _shimmerBox(),
-                errorWidget: (_, __, ___) => Container(
-                  color: AppColors.purple900,
-                  alignment: Alignment.center,
-                  child: const Icon(
-                    Icons.music_note,
-                    color: AppColors.purple300,
-                  ),
-                ),
-              )
-            else
-              _shimmerBox(),
-            if (video.durationSeconds > 0)
-              Positioned(
-                right: 6,
-                bottom: 6,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
-                    vertical: 2,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppColors.pureBlack.withValues(alpha: 0.8),
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: Text(
-                    video.formattedDuration,
-                    style: const TextStyle(
-                      color: AppColors.white,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    video.title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppType.label.copyWith(
+                      color: current ? AppColors.lilac : AppColors.paper,
                     ),
                   ),
-                ),
+                  const SizedBox(height: 4),
+                  Row(
+                    children: [
+                      if (current) ...[
+                        NowPlayingBars(playing: playing, size: 12),
+                        const SizedBox(width: 8),
+                      ],
+                      Flexible(
+                        child: Text(
+                          video.channelName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppType.secondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (video.durationSeconds > 0) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      video.completed
+                          ? '${video.formattedDuration}, ascoltato'
+                          : video.formattedDuration,
+                      style: AppType.caption,
+                    ),
+                  ],
+                ],
               ),
+            ),
+            if (onMore != null)
+              IconButton(
+                tooltip: 'Altre azioni',
+                onPressed: onMore,
+                icon: const Icon(Icons.more_vert, color: AppColors.smoke),
+              )
+            else
+              const SizedBox(width: 12),
           ],
         ),
       ),
     );
   }
 
-  Widget _shimmerBox() => Shimmer.fromColors(
-        baseColor: AppColors.carbon,
-        highlightColor: AppColors.purple800,
-        child: Container(color: AppColors.carbon),
-      );
 }
 
-/// Vertical video card used inside grids ("For You" style).
-class VideoGridCard extends StatelessWidget {
-  const VideoGridCard({
-    super.key,
-    required this.video,
-    required this.onTap,
-    this.onFavoriteToggle,
-    this.onLongPress,
-  });
-
-  final Video video;
-  final VoidCallback onTap;
-  final VoidCallback? onFavoriteToggle;
-  final VoidCallback? onLongPress;
+/// Skeleton for the list while it loads. Same geometry as [VideoTile] so
+/// nothing jumps when the data arrives.
+class LoadingShimmerList extends StatelessWidget {
+  const LoadingShimmerList({super.key, this.itemCount = 7});
+  final int itemCount;
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        onLongPress: onLongPress,
-        borderRadius: BorderRadius.circular(14),
-        child: Container(
+    Widget bar(double w, double h) => Container(
+          width: w,
+          height: h,
           decoration: BoxDecoration(
-            color: AppColors.carbon,
-            border: Border.all(color: AppColors.border, width: 0.5),
-            borderRadius: BorderRadius.circular(14),
+            color: AppColors.graphite,
+            borderRadius: BorderRadius.circular(4),
           ),
-          padding: const EdgeInsets.all(6),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+        );
+    return Shimmer.fromColors(
+      baseColor: AppColors.graphite,
+      highlightColor: AppColors.slate,
+      child: ListView.builder(
+        physics: const NeverScrollableScrollPhysics(),
+        padding: const EdgeInsets.only(top: 120),
+        itemCount: itemCount,
+        itemBuilder: (_, __) => Padding(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
+          child: Row(
             children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(10),
-                child: AspectRatio(
-                  aspectRatio: 16 / 9,
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      if (video.thumbnailUrl.isNotEmpty)
-                        CachedNetworkImage(
-                          imageUrl: video.thumbnailUrl,
-                          fit: BoxFit.cover,
-                          placeholder: (_, __) => Container(
-                            color: AppColors.carbonLight,
-                          ),
-                          errorWidget: (_, __, ___) => Container(
-                            color: AppColors.purple900,
-                            alignment: Alignment.center,
-                            child: const Icon(
-                              Icons.music_note,
-                              color: AppColors.purple300,
-                            ),
-                          ),
-                        )
-                      else
-                        Container(color: AppColors.carbonLight),
-                      if (video.durationSeconds > 0)
-                        Positioned(
-                          right: 8,
-                          bottom: 8,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 7,
-                              vertical: 3,
-                            ),
-                            decoration: BoxDecoration(
-                              color: AppColors.pureBlack
-                                  .withValues(alpha: 0.8),
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: Text(
-                              video.formattedDuration,
-                              style: const TextStyle(
-                                color: AppColors.white,
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                        ),
-                      if (onFavoriteToggle != null)
-                        Positioned(
-                          top: 4,
-                          right: 4,
-                          child: Material(
-                            color: AppColors.pureBlack.withValues(alpha: 0.5),
-                            shape: const CircleBorder(),
-                            child: IconButton(
-                              iconSize: 18,
-                              padding: const EdgeInsets.all(6),
-                              constraints: const BoxConstraints(),
-                              onPressed: onFavoriteToggle,
-                              icon: Icon(
-                                video.isFavorite
-                                    ? Icons.favorite
-                                    : Icons.favorite_border,
-                                color: video.isFavorite
-                                    ? AppColors.warning
-                                    : AppColors.purple100,
-                              ),
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
+              Container(
+                width: 128,
+                height: 72,
+                decoration: BoxDecoration(
+                  color: AppColors.graphite,
+                  borderRadius: BorderRadius.circular(AppTheme.radiusSm),
                 ),
               ),
-              const SizedBox(height: 8),
-              Text(
-                video.title,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: AppColors.white,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  height: 1.2,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                video.channelName,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: AppColors.purple200,
-                  fontSize: 12,
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    bar(double.infinity, 14),
+                    const SizedBox(height: 8),
+                    bar(140, 14),
+                    const SizedBox(height: 10),
+                    bar(90, 11),
+                  ],
                 ),
               ),
             ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Inline placeholder skeleton while async data loads.
-class LoadingShimmerList extends StatelessWidget {
-  const LoadingShimmerList({super.key, this.itemCount = 6});
-  final int itemCount;
-  @override
-  Widget build(BuildContext context) {
-    return ListView.separated(
-      padding: const EdgeInsets.all(16),
-      itemCount: itemCount,
-      separatorBuilder: (_, __) => const SizedBox(height: 10),
-      itemBuilder: (_, __) => Shimmer.fromColors(
-        baseColor: AppColors.carbon,
-        highlightColor: AppColors.purple800,
-        child: Container(
-          height: 90,
-          decoration: BoxDecoration(
-            color: AppColors.carbon,
-            borderRadius: BorderRadius.circular(14),
           ),
         ),
       ),

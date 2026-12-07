@@ -1,54 +1,56 @@
 import 'package:flutter/material.dart';
 
-/// Pure black + purple-only palette.
+/// Videospot palette.
 ///
-/// Every colour used anywhere in the app MUST come from here so we keep the
-/// "solo nero e sfumature di viola" design directive.
+/// The app is a listening tool used mostly with the screen off, so the base
+/// is OLED black and the chrome is neutral graphite. Colour comes from the
+/// videos themselves (the player tints itself with the artwork); the brand
+/// violet is kept for the few things that mean "this is the action" or
+/// "this is what's playing".
 class AppColors {
   AppColors._();
 
-  // --- Base ---
-  static const Color pureBlack = Color(0xFF000000);
-  static const Color obsidian = Color(0xFF08000F); // slightly lifted black
-  static const Color deepVoid = Color(0xFF0D0024); // original primary950
-  static const Color carbon = Color(0xFF140033); // primary900
-  static const Color carbonLight = Color(0xFF1A0040);
+  // --- Neutrals -------------------------------------------------------------
+  /// Screen background. True black: saves battery on OLED, where Videospot
+  /// spends most of its time.
+  static const Color black = Color(0xFF000000);
 
-  // --- Purple scale (dark → light) ---
-  static const Color purple950 = Color(0xFF0D0024);
-  static const Color purple900 = Color(0xFF140033);
-  static const Color purple800 = Color(0xFF2C0066);
-  static const Color purple700 = Color(0xFF440099);
-  static const Color purple600 = Color(0xFF5C00CC);
-  static const Color purple500 = Color(0xFF7400FF); // primary accent
-  static const Color purple400 = Color(0xFF882EFF);
-  static const Color purple300 = Color(0xFF9C5CFF);
-  static const Color purple200 = Color(0xFFB78AFF);
-  static const Color purple150 = Color(0xFFD1B8FF);
-  static const Color purple100 = Color(0xFFDBC4FF);
-  static const Color purple50 = Color(0xFFEFE5FF);
+  /// Sheets, cards, the tab bar.
+  static const Color graphite = Color(0xFF141416);
 
-  // --- Whites within the purple family (for text on dark) ---
-  static const Color white = Color(0xFFFFFFFF);
-  static const Color lavenderWhite = Color(0xFFF4ECFF); // soft tinted white
+  /// Inputs, pressed rows, chips.
+  static const Color slate = Color(0xFF1E1E21);
 
-  // --- Functional-ish aliases (still in purple/pink spectrum) ---
-  static const Color errorPink = Color(0xFFFF4D8A); // pink-purple for errors
-  static const Color successViolet = Color(0xFFB14CFF);
-  static const Color warning = Color(0xFFEE88FF);
+  /// Hairlines and dividers.
+  static const Color line = Color(0xFF2A2A2E);
 
-  // --- Semantic aliases ---
-  static const Color background = pureBlack;
-  static const Color surface = deepVoid;
-  static const Color surfaceElevated = carbon;
-  static const Color surfaceHigher = carbonLight;
-  static const Color primary = purple500;
-  static const Color primaryAccent = purple400;
-  static const Color primarySoft = purple300;
-  static const Color textPrimary = white;
-  static const Color textSecondary = lavenderWhite;
-  static const Color textMuted = purple200;
-  static const Color textDim = purple150;
-  static const Color border = purple800;
-  static const Color borderStrong = purple700;
+  /// Primary text: a warm off-white, softer than #FFF on black.
+  static const Color paper = Color(0xFFF3F1ED);
+
+  /// Secondary text (channel names, captions).
+  static const Color ash = Color(0xFFA3A19C);
+
+  /// Tertiary text, disabled icons, timestamps.
+  static const Color smoke = Color(0xFF6E6D69);
+
+  // --- Brand ----------------------------------------------------------------
+  /// Logo violet, slightly lifted so fills read on black.
+  static const Color violet = Color(0xFF7A3CFF);
+
+  /// Violet for text and thin strokes on dark backgrounds (AA on black).
+  static const Color lilac = Color(0xFFB9A2FF);
+
+  // --- Feedback -------------------------------------------------------------
+  static const Color danger = Color(0xFFFF6A5C);
+  static const Color success = Color(0xFF4FD18B);
+
+  // --- Semantic aliases -----------------------------------------------------
+  static const Color background = black;
+  static const Color surface = graphite;
+  static const Color surfaceRaised = slate;
+  static const Color textPrimary = paper;
+  static const Color textSecondary = ash;
+  static const Color textMuted = smoke;
+  static const Color accent = violet;
+  static const Color accentText = lilac;
 }

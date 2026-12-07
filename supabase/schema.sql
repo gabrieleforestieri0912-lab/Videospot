@@ -168,8 +168,32 @@ CREATE POLICY feedback_insert_policy ON feedback
   FOR INSERT WITH CHECK (auth.uid() = user_id);
 
 -- Seed: default plans
+-- Features list only what the app actually does: the stores reject
+-- subscriptions that advertise features that are not there.
 INSERT INTO subscription_plans (name, price, currency, interval, features) VALUES
-  ('Free', 0, 'EUR', 'month', ARRAY['Save up to 10 videos', 'Background playback', 'Basic statistics']),
-  ('Premium', 4.99, 'EUR', 'month', ARRAY['Unlimited video imports', 'Channel import (up to 500 videos)', 'High-quality audio (320kbps)', 'Offline downloads', 'Advanced statistics', 'Priority support', 'Sleep timer', 'Cross-device sync']);
+  ('Free', 0, 'EUR', 'month', ARRAY['Riproduzione in background', 'Comandi sulla schermata di blocco', 'Playlist e preferiti']),
+  ('Plus', 4.99, 'EUR', 'month', ARRAY['Importa tutti i video di un canale in un tocco', 'Nessuna pubblicità, mai', 'Sostieni lo sviluppo di nuove funzioni']),
+  ('Plus', 39.99, 'EUR', 'year', ARRAY['Importa tutti i video di un canale in un tocco', 'Nessuna pubblicità, mai', 'Sostieni lo sviluppo di nuove funzioni']);
+
+-- In-app account deletion (required by the App Store and Google Play).
+-- Runs as the function owner so it can remove the auth user; it only ever
+-- deletes the caller. Rows referencing users(id) must use ON DELETE CASCADE.
+CREATE OR REPLACE FUNCTION public.delete_my_account()
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'not authenticated';
+  END IF;
+  DELETE FROM public.users WHERE id = auth.uid();
+  DELETE FROM auth.users WHERE id = auth.uid();
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.delete_my_account() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.delete_my_account() TO authenticated;
 
 

@@ -56,6 +56,13 @@ class CurrentUserController extends AsyncNotifier<AppUser?> {
     state = const AsyncValue.data(null);
   }
 
+  /// Deletes the account and everything in it, then signs out.
+  Future<void> deleteAccount() async {
+    await ref.read(supabaseServiceProvider).deleteAccount();
+    ref.invalidateSelf();
+    state = const AsyncValue.data(null);
+  }
+
   Future<void> refresh() async {
     ref.invalidateSelf();
     state = AsyncValue.data(await future);

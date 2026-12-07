@@ -1,4 +1,5 @@
-import 'package:cached_network_image/cached_network_image.dart';
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -7,388 +8,166 @@ import '../models/video.dart';
 import '../providers/audio_providers.dart';
 import '../providers/library_provider.dart';
 import '../providers/player_provider.dart';
-import '../providers/playlist_provider.dart';
 import '../services/youtube_audio_handler.dart';
 import '../theme/app_colors.dart';
-import '../theme/app_gradients.dart';
-import '../widgets/gradient_background.dart';
-import '../widgets/mini_player.dart';
+import '../theme/app_theme.dart';
+import '../theme/app_type.dart';
+import '../widgets/artwork.dart';
+import '../widgets/buttons.dart';
+import '../widgets/video_sheet.dart';
 
-const _speedOptions = [0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0];
-const _sleepOptions = <int>[15, 30, 45, 60, 90, 120];
+const _speedOptions = [0.75, 1.0, 1.25, 1.5, 1.75, 2.0];
+const _sleepOptions = <int>[15, 30, 45, 60, 90];
 
+/// Full-screen player. The background is the video's own artwork, blurred
+/// and darkened, so every track brings its own colour and the chrome around
+/// it can stay black and white.
 class PlayerScreen extends ConsumerWidget {
   const PlayerScreen({super.key});
 
+  void _close(BuildContext context) =>
+      context.canPop() ? context.pop() : context.go('/gallery');
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final itemAsync = ref.watch(currentMediaItemProvider);
-    final positionAsync = ref.watch(positionProvider);
-    final stateAsync = ref.watch(playbackStateProvider);
-    final ctrl = ref.read(playerControllerProvider.notifier);
-    final ctrlState = ref.watch(playerControllerProvider);
-
-    final item = itemAsync.value;
+    final item = ref.watch(currentMediaItemProvider).value;
     final queueLength = ref.watch(queueLengthProvider).value ?? 0;
+
     if (item is! YtMediaItem || item.video.id.isEmpty) {
-      // The gallery pushes this screen immediately after a tap, before the
-      // handler has resolved the stream URL: show a spinner, not "nothing
-      // playing".
-      if (queueLength > 0) {
-        return _LoadingPlayer(
-          onClose: () =>
-              context.canPop() ? context.pop() : context.go('/gallery'),
-        );
-      }
-      return _EmptyPlayer(
-        onClose: () =>
-            context.canPop() ? context.pop() : context.go('/gallery'),
+      // The library pushes this screen right after a tap, before the stream
+      // URL is resolved: show progress, not "nothing playing".
+      return _PlaceholderPlayer(
+        loading: queueLength > 0,
+        onClose: () => _close(context),
       );
     }
 
-    final video = item.video;
-    final position = positionAsync.value ?? Duration.zero;
+    // Read the latest copy from the library so the heart reflects changes
+    // made from this screen.
+    final library = ref.watch(libraryProvider).valueOrNull ?? const [];
+    final video = library.firstWhere(
+      (v) => v.id == item.video.id,
+      orElse: () => item.video,
+    );
+    final position = ref.watch(positionProvider).value ?? Duration.zero;
     final duration = item.duration ?? Duration.zero;
-    final playing = stateAsync.value?.playing ?? false;
-    final queueIdx = stateAsync.value?.queueIndex ?? 0;
+    final playing = ref.watch(playbackStateProvider).value?.playing ?? false;
+    final ctrl = ref.read(playerControllerProvider.notifier);
+    final st = ref.watch(playerControllerProvider);
 
     return Scaffold(
-      backgroundColor: Colors.transparent,
-      body: GradientBackground(
-        gradient: AppGradients.ambient,
-        child: SafeArea(
-          child: Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 8,
-                  vertical: 4,
-                ),
-                child: Row(
-                  children: [
-                    IconButton(
-                      onPressed: () => context.canPop()
-                          ? context.pop()
-                          : context.go('/gallery'),
-                      icon: const Icon(
-                        Icons.keyboard_arrow_down,
-                        color: AppColors.white,
-                        size: 32,
-                      ),
-                    ),
-                    const Spacer(),
-                    IconButton(
-                      onPressed: () => _openOptions(context, ref, video),
-                      icon: const Icon(
-                        Icons.more_horiz,
-                        color: AppColors.white,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 8),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 28),
+      backgroundColor: AppColors.black,
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          _ArtworkBackdrop(url: video.thumbnailUrl),
+          SafeArea(
+            child: LayoutBuilder(
+              builder: (context, box) => SingleChildScrollView(
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxHeight: 280),
-                  child: AspectRatio(
-                    aspectRatio: 16 / 9,
-                    child: Container(
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(22),
-                        boxShadow: [
-                          BoxShadow(
-                            color: AppColors.purple500.withValues(alpha: 0.55),
-                            blurRadius: 40,
-                            spreadRadius: -4,
-                            offset: const Offset(0, 18),
+                  constraints: BoxConstraints(minHeight: box.maxHeight),
+                  child: IntrinsicHeight(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _TopBar(
+                          onClose: () => _close(context),
+                          onMore: () => showVideoActions(
+                            context,
+                            ref,
+                            video,
+                            onRemoved: () {
+                              ctrl.skipToNext();
+                              _close(context);
+                            },
                           ),
-                        ],
-                      ),
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(22),
-                        child: Stack(
-                          fit: StackFit.expand,
-                          children: [
-                            if (video.thumbnailUrl.isNotEmpty)
-                              CachedNetworkImage(
-                                imageUrl: video.thumbnailUrl,
-                                fit: BoxFit.cover,
-                                errorWidget: (_, __, ___) => Container(
-                                  color: AppColors.purple900,
-                                  alignment: Alignment.center,
-                                  child: const Icon(
-                                    Icons.music_note,
-                                    color: AppColors.purple300,
-                                    size: 80,
-                                  ),
-                                ),
-                              )
-                            else
-                              Container(color: AppColors.purple900),
-                            DecoratedBox(
-                              decoration: BoxDecoration(
-                                gradient: LinearGradient(
-                                  begin: Alignment.bottomCenter,
-                                  end: Alignment.topCenter,
-                                  colors: [
-                                    AppColors.pureBlack.withValues(alpha: 0.5),
-                                    Colors.transparent,
-                                  ],
+                        ),
+                        const Spacer(),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 20),
+                          child: AspectRatio(
+                            aspectRatio: 16 / 9,
+                            child: AnimatedSwitcher(
+                              duration: const Duration(milliseconds: 300),
+                              child: KeyedSubtree(
+                                key: ValueKey(video.id),
+                                child: Artwork(
+                                  url: video.thumbnailUrl,
+                                  radius: AppTheme.radiusLg - 6,
+                                  iconSize: 56,
                                 ),
                               ),
                             ),
-                          ],
+                          ),
                         ),
-                      ),
+                        const Spacer(),
+                        _TitleRow(
+                          video: video,
+                          onFavorite: () => ref
+                              .read(libraryProvider.notifier)
+                              .toggleFavorite(video.id),
+                        ),
+                        const SizedBox(height: 20),
+                        _ProgressSlider(
+                          position: position,
+                          duration: duration,
+                          onSeek: ctrl.seek,
+                        ),
+                        const SizedBox(height: 8),
+                        _Controls(
+                          playing: playing,
+                          repeat: st.repeat,
+                          shuffle: st.shuffle,
+                          onPlayPause: ctrl.togglePlayPause,
+                          onNext: ctrl.skipToNext,
+                          onPrevious: ctrl.skipToPrevious,
+                          onRepeat: ctrl.cycleRepeat,
+                          onShuffle: ctrl.toggleShuffle,
+                        ),
+                        const SizedBox(height: 20),
+                        _BottomActions(
+                          speed: st.speed,
+                          sleepingIn: st.sleepingIn,
+                          onSpeed: () => _openSpeed(context, ref),
+                          onSleep: () => _openSleepTimer(context, ref),
+                          onPlaylist: () =>
+                              showPlaylistPicker(context, ref, video),
+                        ),
+                        const SizedBox(height: 16),
+                      ],
                     ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 28),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 24),
-                child: Column(
-                  children: [
-                    Text(
-                      video.title,
-                      textAlign: TextAlign.center,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: AppColors.white,
-                        fontSize: 19,
-                        fontWeight: FontWeight.w700,
-                        height: 1.2,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      video.channelName,
-                      style: const TextStyle(
-                        color: AppColors.purple200,
-                        fontSize: 13,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 18),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 18),
-                child: _ProgressSlider(
-                  position: position,
-                  duration: duration,
-                  onSeek: ctrl.seek,
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 28),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      _fmt(position),
-                      style: const TextStyle(
-                        color: AppColors.textMuted,
-                        fontSize: 12,
-                      ),
-                    ),
-                    Text(
-                      _fmt(duration),
-                      style: const TextStyle(
-                        color: AppColors.textMuted,
-                        fontSize: 12,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 12),
-              _Controls(
-                playing: playing,
-                repeat: ctrlState.repeat,
-                shuffle: ctrlState.shuffle,
-                onPlayPause: ctrl.togglePlayPause,
-                onNext: ctrl.skipToNext,
-                onPrevious: ctrl.skipToPrevious,
-                onRepeat: ctrl.cycleRepeat,
-                onShuffle: ctrl.toggleShuffle,
-              ),
-              const SizedBox(height: 12),
-              _SpeedChips(
-                current: ctrlState.speed,
-                onSelected: ctrl.setSpeed,
-              ),
-              const SizedBox(height: 8),
-              if (ctrlState.sleepingIn != null)
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 24),
-                  child: _SleepBanner(
-                    total: ctrlState.sleepingIn!,
-                    onCancel: ctrl.cancelSleepTimer,
-                  ),
-                ),
-              const Spacer(),
-              Padding(
-                padding: const EdgeInsets.only(bottom: 16),
-                child: Text(
-                  'Track ${queueIdx + 1}',
-                  style: TextStyle(
-                    color: AppColors.lavenderWhite.withValues(alpha: 0.6),
-                    fontSize: 12,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  String _fmt(Duration d) {
-    final h = d.inHours;
-    final m = d.inMinutes.remainder(60);
-    final s = d.inSeconds.remainder(60);
-    if (h > 0) {
-      return '$h:${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}';
-    }
-    return '$m:${s.toString().padLeft(2, '0')}';
-  }
-
-  void _openOptions(BuildContext context, WidgetRef ref, Video video) {
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: AppColors.carbon,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (ctx) => SafeArea(
-        child: Material(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              ListTile(
-                leading: Icon(
-                  video.isFavorite ? Icons.favorite : Icons.favorite_border,
-                  color: AppColors.warning,
-                ),
-                title: Text(
-                  video.isFavorite ? 'Remove favorite' : 'Add to favorites',
-                  style: const TextStyle(color: AppColors.white),
-                ),
-                onTap: () async {
-                  Navigator.of(ctx).pop();
-                  await ref
-                      .read(libraryProvider.notifier)
-                      .toggleFavorite(video.id);
-                },
-              ),
-              ListTile(
-                leading:
-                    const Icon(Icons.playlist_add, color: AppColors.purple100),
-                title: const Text(
-                  'Add to playlist',
-                  style: TextStyle(color: AppColors.white),
-                ),
-                onTap: () {
-                  Navigator.of(ctx).pop();
-                  _openPlaylistPicker(context, ref, video);
-                },
-              ),
-              ListTile(
-                leading: const Icon(Icons.bedtime_outlined,
-                    color: AppColors.purple100),
-                title: const Text(
-                  'Sleep timer',
-                  style: TextStyle(color: AppColors.white),
-                ),
-                onTap: () {
-                  Navigator.of(ctx).pop();
-                  _openSleepTimer(context, ref);
-                },
-              ),
-              ListTile(
-                leading:
-                    const Icon(Icons.delete_outline, color: AppColors.errorPink),
-                title: const Text(
-                  'Remove from library',
-                  style: TextStyle(color: AppColors.errorPink),
-                ),
-                onTap: () async {
-                  Navigator.of(ctx).pop();
-                  await ref.read(libraryProvider.notifier).deleteVideo(video.id);
-                },
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  void _openPlaylistPicker(
-      BuildContext context, WidgetRef ref, Video video) async {
-    await ref.read(playlistsProvider.notifier).refresh();
-    if (!context.mounted) return;
-    final playlists = ref.read(playlistsProvider).valueOrNull ?? [];
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: AppColors.carbon,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Padding(
-              padding: EdgeInsets.fromLTRB(20, 20, 20, 4),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  'Add to playlist',
-                  style: TextStyle(
-                    color: AppColors.white,
-                    fontSize: 18,
-                    fontWeight: FontWeight.w800,
                   ),
                 ),
               ),
             ),
-            if (playlists.isEmpty)
-              const Padding(
-                padding: EdgeInsets.all(20),
-                child: Text(
-                  'No playlists yet. Create one from the Playlists tab.',
-                  style: TextStyle(color: AppColors.textSecondary),
-                ),
-              )
-            else
-              for (final p in playlists)
-                ListTile(
-                  leading: const Icon(Icons.queue_music_outlined,
-                      color: AppColors.purple200),
-                  title: Text(
-                    p.name,
-                    style: const TextStyle(color: AppColors.white),
-                  ),
-                  onTap: () async {
-                    Navigator.of(ctx).pop();
-                    await ref
-                        .read(playlistsProvider.notifier)
-                        .addVideo(playlistId: p.id, videoId: video.id);
-                    if (context.mounted) {
-                      FloatingBubble.show(
-                        context,
-                        'Added to ${p.name}',
-                        Icons.check,
-                      );
-                    }
-                  },
-                ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _openSpeed(BuildContext context, WidgetRef ref) {
+    final ctrl = ref.read(playerControllerProvider.notifier);
+    final current = ref.read(playerControllerProvider).speed;
+    showModalBottomSheet<void>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SheetTitle('Velocità di riproduzione'),
+            for (final s in _speedOptions)
+              ListTile(
+                title: Text(_speedLabel(s)),
+                trailing: s == current
+                    ? const Icon(Icons.check_rounded, color: AppColors.lilac)
+                    : null,
+                onTap: () {
+                  Navigator.of(ctx).pop();
+                  ctrl.setSpeed(s);
+                },
+              ),
+            const SizedBox(height: 8),
           ],
         ),
       ),
@@ -397,56 +176,37 @@ class PlayerScreen extends ConsumerWidget {
 
   void _openSleepTimer(BuildContext context, WidgetRef ref) {
     final ctrl = ref.read(playerControllerProvider.notifier);
+    final active = ref.read(playerControllerProvider).sleepingIn != null;
     showModalBottomSheet<void>(
       context: context,
-      backgroundColor: AppColors.carbon,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
       builder: (ctx) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Padding(
-              padding: EdgeInsets.all(20),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  'Sleep timer',
-                  style: TextStyle(
-                    color: AppColors.white,
-                    fontSize: 18,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ),
+            const SheetTitle(
+              'Timer di spegnimento',
+              subtitle: 'La riproduzione si ferma da sola, anche a schermo spento.',
             ),
             for (final m in _sleepOptions)
               ListTile(
-                leading: const Icon(Icons.bedtime_outlined,
-                    color: AppColors.purple200),
-                title: Text(
-                  '$m minutes',
-                  style: const TextStyle(color: AppColors.white),
-                ),
+                title: Text(m < 60 ? '$m minuti' : '${m ~/ 60} h${m % 60 == 0 ? '' : ' ${m % 60} min'}'),
                 onTap: () {
                   Navigator.of(ctx).pop();
                   ctrl.setSleepTimer(m);
-                  FloatingBubble.show(
-                      context, 'Sleep in $m min', Icons.bedtime);
+                  showToast(context, 'Si ferma tra $m minuti',
+                      icon: Icons.bedtime_rounded);
                 },
               ),
-            ListTile(
-              leading: const Icon(Icons.cancel, color: AppColors.errorPink),
-              title: const Text(
-                'Cancel timer',
-                style: TextStyle(color: AppColors.errorPink),
+            if (active)
+              ListTile(
+                title: Text('Disattiva il timer',
+                    style: AppType.body.copyWith(color: AppColors.danger)),
+                onTap: () {
+                  Navigator.of(ctx).pop();
+                  ctrl.cancelSleepTimer();
+                },
               ),
-              onTap: () {
-                Navigator.of(ctx).pop();
-                ctrl.cancelSleepTimer();
-              },
-            ),
+            const SizedBox(height: 8),
           ],
         ),
       ),
@@ -454,9 +214,153 @@ class PlayerScreen extends ConsumerWidget {
   }
 }
 
-/// Progress bar that only seeks once, when the drag ends. Seeking on every
-/// pixel of movement floods the audio handler with operations and makes
-/// playback stutter.
+String _speedLabel(double s) {
+  final txt = s == s.roundToDouble()
+      ? s.toStringAsFixed(0)
+      : s.toString().replaceAll('.', ',');
+  return '$txt×';
+}
+
+String _fmt(Duration d) {
+  final h = d.inHours;
+  final m = d.inMinutes.remainder(60);
+  final s = d.inSeconds.remainder(60).toString().padLeft(2, '0');
+  return h > 0 ? '$h:${m.toString().padLeft(2, '0')}:$s' : '$m:$s';
+}
+
+/// The artwork, blown up and blurred, under a dark scrim.
+class _ArtworkBackdrop extends StatelessWidget {
+  const _ArtworkBackdrop({required this.url});
+  final String url;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 600),
+      child: Stack(
+        key: ValueKey(url),
+        fit: StackFit.expand,
+        children: [
+          if (url.isNotEmpty)
+            ImageFiltered(
+              imageFilter: ImageFilter.blur(sigmaX: 60, sigmaY: 60),
+              child: Transform.scale(
+                scale: 1.6,
+                child: Image(
+                  image: artworkProvider(url),
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                ),
+              ),
+            ),
+          DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  AppColors.black.withValues(alpha: 0.35),
+                  AppColors.black.withValues(alpha: 0.55),
+                  AppColors.black.withValues(alpha: 0.92),
+                ],
+                stops: const [0, 0.45, 1],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TopBar extends StatelessWidget {
+  const _TopBar({required this.onClose, required this.onMore});
+  final VoidCallback onClose;
+  final VoidCallback onMore;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
+      child: Row(
+        children: [
+          IconButton(
+            tooltip: 'Chiudi il player',
+            onPressed: onClose,
+            icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 32),
+          ),
+          const Spacer(),
+          IconButton(
+            tooltip: 'Altre azioni',
+            onPressed: onMore,
+            icon: const Icon(Icons.more_horiz_rounded),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TitleRow extends StatelessWidget {
+  const _TitleRow({required this.video, required this.onFavorite});
+  final Video video;
+  final VoidCallback onFavorite;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 0, 12, 0),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  video.title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppType.heading,
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  video.channelName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppType.body.copyWith(
+                    color: AppColors.paper.withValues(alpha: 0.65),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          IconButton(
+            tooltip: video.isFavorite
+                ? 'Togli dai preferiti'
+                : 'Aggiungi ai preferiti',
+            onPressed: onFavorite,
+            icon: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 200),
+              transitionBuilder: (c, a) => ScaleTransition(scale: a, child: c),
+              child: Icon(
+                video.isFavorite
+                    ? Icons.favorite_rounded
+                    : Icons.favorite_border_rounded,
+                key: ValueKey(video.isFavorite),
+                color: video.isFavorite ? AppColors.lilac : AppColors.paper,
+                size: 26,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Seeks once, when the drag ends. Seeking on every pixel of movement floods
+/// the audio handler and makes playback stutter.
 class _ProgressSlider extends StatefulWidget {
   const _ProgressSlider({
     required this.position,
@@ -473,24 +377,47 @@ class _ProgressSlider extends StatefulWidget {
 }
 
 class _ProgressSliderState extends State<_ProgressSlider> {
-  double? _dragValue;
+  double? _drag;
 
   @override
   Widget build(BuildContext context) {
     final maxMs = widget.duration.inMilliseconds.toDouble();
     final max = maxMs > 0 ? maxMs : 1.0;
-    final value = (_dragValue ?? widget.position.inMilliseconds.toDouble())
-        .clamp(0.0, max);
+    final value =
+        (_drag ?? widget.position.inMilliseconds.toDouble()).clamp(0.0, max);
+    final shown = Duration(milliseconds: value.toInt());
 
-    return PurpleSlider(
-      min: 0,
-      max: max,
-      value: value.toDouble(),
-      onChanged: (v) => setState(() => _dragValue = v),
-      onChangeEnd: (v) {
-        setState(() => _dragValue = null);
-        widget.onSeek(Duration(milliseconds: v.toInt()));
-      },
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          child: Slider(
+            min: 0,
+            max: max,
+            value: value,
+            semanticFormatterCallback: (v) =>
+                '${_fmt(Duration(milliseconds: v.toInt()))} di ${_fmt(widget.duration)}',
+            onChanged: (v) => setState(() => _drag = v),
+            onChangeEnd: (v) {
+              setState(() => _drag = null);
+              widget.onSeek(Duration(milliseconds: v.toInt()));
+            },
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(_fmt(shown), style: AppType.time),
+              Text(
+                '-${_fmt(widget.duration - shown)}',
+                style: AppType.time,
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
@@ -518,154 +445,100 @@ class _Controls extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-      children: [
+    Widget toggle({
+      required IconData icon,
+      required bool on,
+      required String tooltip,
+      required VoidCallback onTap,
+    }) =>
         IconButton(
-          tooltip: 'Shuffle',
-          onPressed: onShuffle,
-          icon: Icon(
-            Icons.shuffle,
-            color: shuffle ? AppColors.purple200 : AppColors.textMuted,
-            size: 24,
+          tooltip: tooltip,
+          isSelected: on,
+          onPressed: onTap,
+          icon: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon,
+                  size: 22,
+                  color: on ? AppColors.paper : AppColors.paper.withValues(alpha: 0.45)),
+              const SizedBox(height: 3),
+              AnimatedOpacity(
+                duration: const Duration(milliseconds: 150),
+                opacity: on ? 1 : 0,
+                child: Container(
+                  width: 4,
+                  height: 4,
+                  decoration: const BoxDecoration(
+                    color: AppColors.lilac,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+              ),
+            ],
           ),
-        ),
-        IconButton(
-          tooltip: 'Previous',
-          onPressed: onPrevious,
-          iconSize: 32,
-          icon: const Icon(
-            Icons.skip_previous_rounded,
-            color: AppColors.purple100,
-          ),
-        ),
-        _CenterPlayButton(playing: playing, onTap: onPlayPause),
-        IconButton(
-          tooltip: 'Next',
-          onPressed: onNext,
-          iconSize: 32,
-          icon: const Icon(
-            Icons.skip_next_rounded,
-            color: AppColors.purple100,
-          ),
-        ),
-        IconButton(
-          tooltip: 'Repeat',
-          onPressed: onRepeat,
-          icon: Icon(
-            switch (repeat) {
-              PlayerRepeatMode.one => Icons.repeat_one,
-              _ => Icons.repeat,
-            },
-            color: repeat == PlayerRepeatMode.off
-                ? AppColors.textMuted
-                : AppColors.purple200,
-            size: 24,
-          ),
-        ),
-      ],
-    );
-  }
-}
+        );
 
-class _CenterPlayButton extends StatelessWidget {
-  const _CenterPlayButton({required this.playing, required this.onTap});
-  final bool playing;
-  final VoidCallback onTap;
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: 78,
-        height: 78,
-        decoration: const BoxDecoration(
-          shape: BoxShape.circle,
-          gradient: AppGradients.primaryButton,
-          boxShadow: [
-            BoxShadow(
-              color: AppColors.purple500,
-              blurRadius: 30,
-              spreadRadius: -4,
-            ),
-          ],
-        ),
-        child: Icon(
-          playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
-          color: AppColors.white,
-          size: 44,
-        ),
-      ),
-    );
-  }
-}
-
-class _SpeedChips extends StatelessWidget {
-  const _SpeedChips({required this.current, required this.onSelected});
-  final double current;
-  final ValueChanged<double> onSelected;
-  @override
-  Widget build(BuildContext context) {
-    return Wrap(
-      spacing: 8,
-      children: [
-        for (final s in _speedOptions)
-          ChoiceChip(
-            label: Text('${s}x'),
-            selected: current == s,
-            onSelected: (_) => onSelected(s),
-            backgroundColor: AppColors.carbonLight,
-            selectedColor: AppColors.purple500,
-            labelStyle: TextStyle(
-              color: current == s ? AppColors.white : AppColors.purple200,
-              fontWeight: current == s ? FontWeight.w700 : FontWeight.w500,
-            ),
-            side: BorderSide(
-              color: current == s ? AppColors.purple300 : AppColors.border,
-            ),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(10),
-            ),
-          ),
-      ],
-    );
-  }
-}
-
-class _SleepBanner extends StatelessWidget {
-  const _SleepBanner({required this.total, required this.onCancel});
-  final Duration total;
-  final VoidCallback onCancel;
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-      decoration: BoxDecoration(
-        color: AppColors.purple800.withValues(alpha: 0.5),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.purple400.withValues(alpha: 0.5)),
-      ),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12),
       child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          const Icon(Icons.bedtime, color: AppColors.purple100),
-          const SizedBox(width: 8),
-          Text(
-            'Sleep in ${total.inMinutes} min',
-            style: const TextStyle(
-              color: AppColors.purple100,
-              fontWeight: FontWeight.w600,
-            ),
+          toggle(
+            icon: Icons.shuffle_rounded,
+            on: shuffle,
+            tooltip: shuffle ? 'Riproduzione casuale attiva' : 'Riproduzione casuale',
+            onTap: onShuffle,
           ),
-          const Spacer(),
-          GestureDetector(
-            onTap: onCancel,
-            child: const Text(
-              'Cancel',
-              style: TextStyle(
-                color: AppColors.errorPink,
-                fontWeight: FontWeight.w700,
+          IconButton(
+            tooltip: 'Precedente',
+            onPressed: onPrevious,
+            iconSize: 38,
+            icon: const Icon(Icons.skip_previous_rounded),
+          ),
+          Semantics(
+            button: true,
+            label: playing ? 'Pausa' : 'Riproduci',
+            excludeSemantics: true,
+            child: Material(
+              color: AppColors.paper,
+              shape: const CircleBorder(),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: onPlayPause,
+                child: SizedBox.square(
+                  dimension: 76,
+                  child: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 160),
+                    transitionBuilder: (c, a) =>
+                        ScaleTransition(scale: a, child: c),
+                    child: Icon(
+                      playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                      key: ValueKey(playing),
+                      color: AppColors.black,
+                      size: 42,
+                    ),
+                  ),
+                ),
               ),
             ),
+          ),
+          IconButton(
+            tooltip: 'Successivo',
+            onPressed: onNext,
+            iconSize: 38,
+            icon: const Icon(Icons.skip_next_rounded),
+          ),
+          toggle(
+            icon: repeat == PlayerRepeatMode.one
+                ? Icons.repeat_one_rounded
+                : Icons.repeat_rounded,
+            on: repeat != PlayerRepeatMode.off,
+            tooltip: switch (repeat) {
+              PlayerRepeatMode.off => 'Ripeti',
+              PlayerRepeatMode.one => 'Ripeti questo brano',
+              _ => 'Ripeti la coda',
+            },
+            onTap: onRepeat,
           ),
         ],
       ),
@@ -673,87 +546,134 @@ class _SleepBanner extends StatelessWidget {
   }
 }
 
-/// Shown while the audio handler is still resolving the stream URL.
-class _LoadingPlayer extends StatelessWidget {
-  const _LoadingPlayer({required this.onClose});
-  final VoidCallback onClose;
+class _BottomActions extends StatelessWidget {
+  const _BottomActions({
+    required this.speed,
+    required this.sleepingIn,
+    required this.onSpeed,
+    required this.onSleep,
+    required this.onPlaylist,
+  });
+
+  final double speed;
+  final Duration? sleepingIn;
+  final VoidCallback onSpeed;
+  final VoidCallback onSleep;
+  final VoidCallback onPlaylist;
+
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.pureBlack,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.close, color: AppColors.white),
-          onPressed: onClose,
-        ),
-      ),
-      body: const Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            SizedBox(
-              width: 46,
-              height: 46,
-              child: CircularProgressIndicator(
-                strokeWidth: 3,
-                color: AppColors.purple300,
+    Widget pill({
+      required Widget child,
+      required String tooltip,
+      required VoidCallback onTap,
+      bool active = false,
+    }) =>
+        Tooltip(
+          message: tooltip,
+          child: Material(
+            color: active
+                ? AppColors.paper.withValues(alpha: 0.16)
+                : AppColors.paper.withValues(alpha: 0.07),
+            shape: const StadiumBorder(),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: onTap,
+              child: Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                child: DefaultTextStyle(
+                  style: AppType.label.copyWith(fontSize: 13.5),
+                  child: IconTheme(
+                    data: const IconThemeData(size: 18, color: AppColors.paper),
+                    child: child,
+                  ),
+                ),
               ),
             ),
-            SizedBox(height: 16),
-            Text(
-              'Loading audio…',
-              style: TextStyle(
-                color: AppColors.white,
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
-              ),
+          ),
+        );
+
+    final sleep = sleepingIn;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          pill(
+            tooltip: 'Velocità',
+            onTap: onSpeed,
+            active: speed != 1.0,
+            child: Text(_speedLabel(speed)),
+          ),
+          pill(
+            tooltip: 'Timer di spegnimento',
+            onTap: onSleep,
+            active: sleep != null,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.bedtime_outlined),
+                if (sleep != null) ...[
+                  const SizedBox(width: 6),
+                  Text('${sleep.inMinutes} min'),
+                ],
+              ],
             ),
-          ],
-        ),
+          ),
+          pill(
+            tooltip: 'Aggiungi a una playlist',
+            onTap: onPlaylist,
+            child: const Icon(Icons.playlist_add_rounded),
+          ),
+        ],
       ),
     );
   }
 }
 
-class _EmptyPlayer extends StatelessWidget {
-  const _EmptyPlayer({required this.onClose});
+/// Shown while the stream URL is still resolving, or when nothing is queued.
+class _PlaceholderPlayer extends StatelessWidget {
+  const _PlaceholderPlayer({required this.loading, required this.onClose});
+  final bool loading;
   final VoidCallback onClose;
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.pureBlack,
       appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.close, color: AppColors.white),
+          tooltip: 'Chiudi il player',
+          icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 32),
           onPressed: onClose,
         ),
       ),
-      body: const Center(
+      body: Padding(
+        padding: const EdgeInsets.fromLTRB(24, 0, 24, 80),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(
-              Icons.music_off_outlined,
-              color: AppColors.purple200,
-              size: 80,
-            ),
-            SizedBox(height: 12),
+            if (loading)
+              const SizedBox(
+                width: 28,
+                height: 28,
+                child: CircularProgressIndicator(strokeWidth: 2.5),
+              )
+            else
+              const Icon(Icons.graphic_eq_rounded,
+                  size: 32, color: AppColors.ash),
+            const SizedBox(height: 20),
             Text(
-              'Nothing playing yet',
-              style: TextStyle(
-                color: AppColors.white,
-                fontSize: 20,
-                fontWeight: FontWeight.w700,
-              ),
+              loading ? 'Preparo l’audio' : 'Niente in riproduzione',
+              style: AppType.heading,
             ),
-            SizedBox(height: 6),
+            const SizedBox(height: 8),
             Text(
-              'Pick a video from your library to start.',
-              style: TextStyle(color: AppColors.textSecondary),
+              loading
+                  ? 'Ci vuole qualche secondo la prima volta che ascolti un video.'
+                  : 'Scegli un video dalla libreria per iniziare.',
+              style: AppType.secondary.copyWith(fontSize: 15),
             ),
           ],
         ),

@@ -37,6 +37,11 @@ class AppConfig {
   static const String appName = 'Videospot';
   static const String supportEmail = 'support@videospot.app';
 
+  /// Public site: legal pages linked from sign-in and account.
+  static const String siteUrl = 'https://videospot-app.vercel.app';
+  static const String privacyUrl = '$siteUrl/privacy';
+  static const String termsUrl = '$siteUrl/termini';
+
   /// Notification channel used for background playback on Android.
   static const String audioChannelId = 'com.videospot.app.channel.audio';
   static const String audioChannelName = 'Videospot Playback';

@@ -10,6 +10,8 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  flutter_localizations:
+    sdk: flutter
   cupertino_icons: ^1.0.8
 
   # State management
@@ -36,7 +38,7 @@ dependencies:
   # Networking & utilities
   http: ^1.2.2
   uuid: ^4.5.1
-  intl: ^0.19.0
+  intl: ">=0.19.0 <0.21.0"
   url_launcher: ^6.3.2
 
   # Navigation
@@ -64,3 +66,25 @@ flutter:
   assets:
     - .env
     - assets/videospot.png
+
+  fonts:
+    - family: FunnelDisplay
+      fonts:
+        - asset: assets/fonts/FunnelDisplay-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/FunnelDisplay-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/FunnelDisplay-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/FunnelDisplay-Bold.ttf
+          weight: 700
+    - family: FunnelSans
+      fonts:
+        - asset: assets/fonts/FunnelSans-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/FunnelSans-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/FunnelSans-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/FunnelSans-Bold.ttf
+          weight: 700

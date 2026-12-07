@@ -311,6 +311,16 @@ class SupabaseService {
     });
   }
 
+  // ---------------------------------------------------- account deletion
+
+  /// Permanently deletes the signed-in user and all their data, through the
+  /// `delete_my_account` database function (see supabase/schema.sql).
+  /// Both stores require in-app account deletion for apps with sign-in.
+  Future<void> deleteAccount() async {
+    await _client.rpc('delete_my_account');
+    await _client.auth.signOut();
+  }
+
   // ---------------------------------------------- subscription / plans
 
   Future<List<SubscriptionPlan>> fetchPlans() async {

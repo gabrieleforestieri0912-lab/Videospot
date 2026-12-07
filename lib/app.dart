@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'router/app_router.dart';
@@ -17,12 +18,12 @@ class _VideoSpotAppState extends ConsumerState<VideoSpotApp> {
   @override
   void initState() {
     super.initState();
-    // Make the status bar blend with our pure-black background.
+    // Status and navigation bars blend into the black background.
     SystemChrome.setSystemUIOverlayStyle(
       const SystemUiOverlayStyle(
         statusBarColor: Colors.transparent,
         statusBarIconBrightness: Brightness.light,
-        systemNavigationBarColor: AppColors.pureBlack,
+        systemNavigationBarColor: AppColors.black,
         systemNavigationBarIconBrightness: Brightness.light,
       ),
     );
@@ -38,9 +39,17 @@ class _VideoSpotAppState extends ConsumerState<VideoSpotApp> {
       darkTheme: AppTheme.dark,
       themeMode: ThemeMode.dark,
       routerConfig: router,
+      locale: const Locale('it'),
+      supportedLocales: const [Locale('it'), Locale('en')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       builder: (context, child) {
+        // Respect the system text size, but cap it so the player controls
+        // still fit on small phones.
+        final mq = MediaQuery.of(context);
         return MediaQuery(
-          data: MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(1.0)),
+          data: mq.copyWith(
+            textScaler: mq.textScaler.clamp(maxScaleFactor: 1.3),
+          ),
           child: child ?? const SizedBox.shrink(),
         );
       },

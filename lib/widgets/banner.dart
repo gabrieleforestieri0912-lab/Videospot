@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
+import '../theme/app_theme.dart';
+import '../theme/app_type.dart';
 
 enum BannerTone { error, info, success }
 
-/// Shared inline message banner (error / info / success). Replaces the three
-/// near-identical `_ErrorBanner`/`_HintBanner` widgets that previously lived
-/// in each auth + import screen.
+/// Inline message under a form (error / info / success).
 class MessageBanner extends StatelessWidget {
   const MessageBanner({
     super.key,
@@ -20,25 +20,25 @@ class MessageBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (color, icon) = switch (tone) {
-      BannerTone.error => (AppColors.errorPink, Icons.error_outline),
-      BannerTone.info => (AppColors.purple100, Icons.info_outline),
-      BannerTone.success => (AppColors.successViolet, Icons.check_circle_outline),
+      BannerTone.error => (AppColors.danger, Icons.error_outline),
+      BannerTone.info => (AppColors.ash, Icons.info_outline),
+      BannerTone.success => (AppColors.success, Icons.check_circle_outline),
     };
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.15),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: color.withValues(alpha: 0.5)),
+        color: AppColors.graphite,
+        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
       ),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Icon(icon, color: color, size: 18),
-          const SizedBox(width: 8),
+          const SizedBox(width: 10),
           Expanded(
             child: Text(
               message,
-              style: TextStyle(color: color, fontSize: 13.5),
+              style: AppType.secondary.copyWith(color: AppColors.paper),
             ),
           ),
         ],

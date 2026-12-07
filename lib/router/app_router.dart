@@ -4,12 +4,11 @@ import 'package:go_router/go_router.dart';
 
 import '../providers/auth_provider.dart';
 import '../screens/account_screen.dart';
-import '../screens/auth/login_screen.dart';
-import '../screens/auth/register_screen.dart';
 import '../screens/gallery_screen.dart';
 import '../screens/home_shell.dart';
 import '../screens/import_screen.dart';
 import '../screens/player_screen.dart';
+import '../screens/premium_screen.dart';
 import '../screens/playlist_detail_screen.dart';
 import '../screens/playlists_screen.dart';
 import '../screens/welcome_screen.dart';
@@ -38,8 +37,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
     },
     routes: [
       GoRoute(path: '/welcome', builder: (_, __) => const WelcomeScreen()),
-      GoRoute(path: '/login', builder: (_, __) => const LoginScreen()),
-      GoRoute(path: '/register', builder: (_, __) => const RegisterScreen()),
+      // Kept for old deep links: sign-in happens on the welcome screen.
+      GoRoute(path: '/login', redirect: (_, __) => '/welcome'),
+      GoRoute(path: '/register', redirect: (_, __) => '/welcome'),
       ShellRoute(
         builder: (_, __, child) => HomeShell(child: child),
         routes: [
@@ -67,6 +67,13 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(path: '/player', builder: (_, __) => const PlayerScreen()),
       GoRoute(path: '/import', builder: (_, __) => const ImportScreen()),
+      GoRoute(
+        path: '/premium',
+        pageBuilder: (_, __) => const MaterialPage(
+          fullscreenDialog: true,
+          child: PremiumScreen(),
+        ),
+      ),
     ],
   );
 });
