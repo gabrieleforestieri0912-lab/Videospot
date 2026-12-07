@@ -141,19 +141,64 @@ class SupabaseService {
     return Video.fromCoreRow(row);
   }
 
-  /// Add a video to the current user's library, creating the row if needed.
+  /// Add a video to the current user's library. Re-adding one that is
+  /// already there keeps its progress.
+  ///
+  /// Throws [FreeVideoLimit] when a free account has used its hourly
+  /// allowance (enforced by a database trigger).
   Future<void> addToLibrary(String videoId) async {
     final user = _client.auth.currentUser;
     if (user == null) throw StateError('Not authenticated');
-    await _client.from('user_videos').upsert(
-      {
-        'user_id': user.id,
-        'video_id': videoId,
-        'progress_position': 0,
-        'progress_duration': 0,
-      },
-      onConflict: 'user_id,video_id',
-    );
+    await _guardLimit(() => _client.from('user_videos').upsert(
+          {'user_id': user.id, 'video_id': videoId},
+          onConflict: 'user_id,video_id',
+          ignoreDuplicates: true,
+        ));
+  }
+
+  /// Adds many videos to the catalogue and to the library in a few requests
+  /// (channel import). Videos already in the library are left untouched.
+  /// Returns how many were added. All or nothing: throws [FreeVideoLimit]
+  /// if the server refuses the batch.
+  Future<int> importVideos(List<Map<String, dynamic>> rows) async {
+    final user = _client.auth.currentUser;
+    if (user == null) throw StateError('Not authenticated');
+    if (rows.isEmpty) return 0;
+
+    final saved = await _client
+        .from('videos')
+        .upsert(rows, onConflict: 'youtube_id')
+        .select('id');
+    final ids = [for (final r in saved as List) r['id'] as String];
+
+    final existing = await _client
+        .from('user_videos')
+        .select('video_id')
+        .eq('user_id', user.id)
+        .inFilter('video_id', ids);
+    final have = {for (final r in existing as List) r['video_id'] as String};
+    final fresh = ids.where((id) => !have.contains(id)).toList();
+    if (fresh.isEmpty) return 0;
+
+    await _guardLimit(() => _client.from('user_videos').insert([
+          for (final id in fresh) {'user_id': user.id, 'video_id': id},
+        ]));
+    return fresh.length;
+  }
+
+  /// Library additions a free account has left this hour; null for Plus.
+  Future<int?> freeVideosLeft() async {
+    final left = await _client.rpc('free_videos_left');
+    return (left as num?)?.toInt();
+  }
+
+  Future<void> _guardLimit(Future<dynamic> Function() write) async {
+    try {
+      await write();
+    } on PostgrestException catch (e) {
+      if (e.message.contains('free_video_limit')) throw const FreeVideoLimit();
+      rethrow;
+    }
   }
 
   Future<void> removeFromLibrary(String videoId) async {
@@ -339,4 +384,8 @@ class SupabaseService {
         .map(SubscriptionPlan.fromRow)
         .toList();
   }
+}
+/// The free plan's hourly limit on new library videos was reached.
+class FreeVideoLimit implements Exception {
+  const FreeVideoLimit();
 }

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:youtube_explode_dart/youtube_explode_dart.dart' as yt;
 
 /// Pure helper around `youtube_explode_dart` for the parts we need **before**
@@ -58,24 +60,72 @@ class YouTubeService {
   }
 
   /// Fetches metadata for a single YouTube video. Used during import.
-  /// Never throws — returns a fallback metadata when fields are unavailable.
   Future<VideoMetadata> fetchVideoMetadata(String youtubeId) async {
     final id = yt.VideoId(youtubeId);
     // A hung DNS/socket would otherwise keep the import spinner forever.
     final v = await _yt.videos.get(id).timeout(const Duration(seconds: 25));
+    return _toMetadata(v);
+  }
+
+  /// Latest uploads of a channel, newest first, up to [maxVideos].
+  ///
+  /// Accepts any channel URL shape: `/channel/UC…`, `/@handle`, `/c/name`
+  /// and `/user/name`. Throws [ChannelNotFound] when the channel cannot be
+  /// resolved; network errors propagate.
+  Future<List<VideoMetadata>> importFromChannel(
+    String url, {
+    int maxVideos = 25,
+  }) async {
+    final ref = extractChannelIdentifier(url);
+    if (ref == null) throw const ChannelNotFound();
+
+    final yt.ChannelId channelId;
+    try {
+      channelId = await _resolveChannel(url, ref)
+          .timeout(const Duration(seconds: 25));
+    } on TimeoutException {
+      rethrow;
+    } catch (_) {
+      throw const ChannelNotFound();
+    }
+
+    final out = <VideoMetadata>[];
+    final uploads = _yt.channels.getUploads(channelId);
+    await for (final v in uploads.timeout(const Duration(seconds: 25))) {
+      final meta = _toMetadata(v);
+      out.add(meta.channelId == null ? meta.withChannelId(channelId.value) : meta);
+      if (out.length >= maxVideos) break;
+    }
+    return out;
+  }
+
+  Future<yt.ChannelId> _resolveChannel(String url, String ref) async {
+    final lower = url.toLowerCase();
+    if (!ref.startsWith('@')) return yt.ChannelId(ref);
+    if (lower.contains('youtube.com/user/')) {
+      return (await _yt.channels.getByUsername(ref.substring(1))).id;
+    }
+    if (lower.contains('youtube.com/c/')) {
+      // Legacy custom URLs: most now redirect to a handle with the same name.
+      try {
+        return (await _yt.channels.getByUsername(ref.substring(1))).id;
+      } catch (_) {/* fall through to the handle */}
+    }
+    return (await _yt.channels.getByHandle(ref)).id;
+  }
+
+  /// Reads the fields defensively: the package's API surface shifts between
+  /// minor versions.
+  VideoMetadata _toMetadata(yt.Video v) {
     final dyn = v as dynamic;
 
-    String channelName = 'Unknown channel';
+    String channelName = 'Canale sconosciuto';
     String? channelIdValue;
     try {
       final author = dyn.author ?? dyn.channelTitle;
       if (author is String && author.isNotEmpty) channelName = author;
-
       final cid = dyn.channelId as yt.ChannelId?;
-      if (cid != null) {
-        // ChannelId is a typed wrapper exposing the canonical UC… string.
-        channelIdValue = cid.value;
-      }
+      if (cid != null && cid.value.isNotEmpty) channelIdValue = cid.value;
     } catch (_) {/* keep defaults */}
 
     String thumbUrl = '';
@@ -104,48 +154,6 @@ class YouTubeService {
     );
   }
 
-  /// Best-effort import of multiple videos from a channel.
-  ///
-  /// Returns up to [maxVideos] videos. **Returns empty list on any error**
-  /// — callers must treat empty as "channel import failed" rather than
-  /// silently queueing.
-  ///
-  /// Only channel IDs (`youtube.com/channel/<id>`) are supported; handles
-  /// starting with `@` return empty (the package's search API shape is too
-  /// unstable across versions to rely on, and the UI already asks users to
-  /// re-paste a direct channel URL if the first import fails).
-  Future<List<VideoMetadata>> importFromChannel(
-    String channelIdOrHandle, {
-    int maxVideos = 25,
-  }) async {
-    // Handles aren't supported in this version — fail fast so the UI shows
-    // a clear error rather than queueing a phantom item.
-    if (channelIdOrHandle.startsWith('@')) return const [];
-
-    try {
-      final ch = await _yt.channels.get(yt.ChannelId(channelIdOrHandle));
-      final stream = _yt.channels.getUploads(ch.id);
-      final ids = <String>[];
-      await for (final v in stream) {
-        ids.add(v.id.value);
-        if (ids.length >= maxVideos) break;
-      }
-      return await _bulkFetch(ids);
-    } catch (_) {
-      return const [];
-    }
-  }
-
-  Future<List<VideoMetadata>> _bulkFetch(List<String> ids) async {
-    final out = <VideoMetadata>[];
-    for (final id in ids) {
-      try {
-        out.add(await fetchVideoMetadata(id));
-      } catch (_) {/* skip */}
-    }
-    return out;
-  }
-
   void dispose() => _yt.close();
 }
 
@@ -170,6 +178,16 @@ class VideoMetadata {
     this.description = '',
   });
 
+  VideoMetadata withChannelId(String id) => VideoMetadata(
+        youtubeId: youtubeId,
+        title: title,
+        channelName: channelName,
+        channelId: id,
+        thumbnailUrl: thumbnailUrl,
+        durationSeconds: durationSeconds,
+        description: description,
+      );
+
   Map<String, dynamic> toInsertRow() => {
         'youtube_id': youtubeId,
         'title': title,
@@ -180,4 +198,9 @@ class VideoMetadata {
         'duration': durationSeconds,
         'description': description,
       };
+}
+
+/// The channel link does not lead to a channel YouTube can find.
+class ChannelNotFound implements Exception {
+  const ChannelNotFound();
 }

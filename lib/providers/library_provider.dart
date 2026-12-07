@@ -3,6 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/video.dart';
 import '../services/supabase_service.dart';
 import '../services/youtube_service.dart';
+import 'package:youtube_explode_dart/youtube_explode_dart.dart' as yt;
 import 'auth_provider.dart';
 import 'supabase_provider.dart';
 
@@ -69,44 +70,73 @@ class LibraryController extends AsyncNotifier<List<Video>> {
     }
   }
 
-  // YouTube-only import - TikTok/Instagram URLs accepted in validator
+  /// Imports a single video, or a channel's latest uploads when [isChannel]
+  /// is set (or the link is a channel link).
+  ///
+  /// Returns a map with `status`:
+  /// - `success`, with `count` (videos added);
+  /// - `limit`: the free plan's hourly allowance is used up (server check);
+  /// - `not_found`: the link does not lead to a video or channel;
+  /// - `queued`: a network error, nothing was saved.
   Future<Map<String, dynamic>> importUrl(
     String url, {
     bool isChannel = false,
-    bool queueOnFailure = true,
   }) async {
-    final youTubeId = YouTubeService.extractVideoId(url);
-    if (youTubeId != null) {
-      try {
-        final meta = await _yt.fetchVideoMetadata(youTubeId);
+    final videoId = YouTubeService.extractVideoId(url);
+    final channel = isChannel || (videoId == null && YouTubeService.isChannelUrl(url));
+
+    try {
+      final int count;
+      if (channel) {
+        count = await _importChannel(url, fallbackVideoId: videoId);
+      } else if (videoId != null) {
+        final meta = await _yt.fetchVideoMetadata(videoId);
         final video = await _supabase.upsertVideo(meta.toInsertRow());
         await _supabase.addToLibrary(video.id);
-        // Save locally for offline access
-        final cachedIds = await _loadCacheIds();
-        if (!cachedIds.contains(video.id)) {
-          cachedIds.add(video.id);
-          await _saveCacheIds(cachedIds);
-        }
-        refresh();
-        return {
-          'status': 'success',
-          'count': 1,
-          'message': 'Video added to your library',
-        };
-      } catch (_) {
-        if (queueOnFailure) {
-          // Already handled by ImportQueueService - just return queued
-        }
-        return {
-          'status': 'queued',
-          'message': 'Saved for retry (offline)',
-        };
+        await _rememberIds([video.id]);
+        count = 1;
+      } else {
+        return {'status': 'not_found'};
       }
+      if (count < 0) return {'status': 'not_found'};
+      await refresh();
+      return {'status': 'success', 'count': count};
+    } on FreeVideoLimit {
+      return {'status': 'limit'};
+    } on ChannelNotFound {
+      return {'status': 'not_found'};
+    } on yt.VideoUnavailableException {
+      return {'status': 'not_found'};
+    } catch (_) {
+      return {'status': 'queued'};
     }
-    return {
-      'status': 'failure',
-      'message': 'Unsupported URL. Use YouTube links.',
-    };
+  }
+
+  /// Returns the number of videos added, or -1 when the channel has none.
+  Future<int> _importChannel(String url, {String? fallbackVideoId}) async {
+    final List<VideoMetadata> metas;
+    if (YouTubeService.isChannelUrl(url)) {
+      metas = await _yt.importFromChannel(url);
+    } else if (fallbackVideoId != null) {
+      // A video link with "whole channel" on: import that video's channel.
+      final video = await _yt.fetchVideoMetadata(fallbackVideoId);
+      final cid = video.channelId;
+      if (cid == null) throw const ChannelNotFound();
+      metas = await _yt.importFromChannel('https://www.youtube.com/channel/$cid');
+    } else {
+      throw const ChannelNotFound();
+    }
+    if (metas.isEmpty) return -1;
+    final added = await _supabase.importVideos([
+      for (final m in metas) m.toInsertRow(),
+    ]);
+    return added;
+  }
+
+  Future<void> _rememberIds(List<String> ids) async {
+    final cachedIds = await _loadCacheIds();
+    final next = {...cachedIds, ...ids}.toList();
+    if (next.length != cachedIds.length) await _saveCacheIds(next);
   }
 
   Future<void> toggleFavorite(String videoId) async {

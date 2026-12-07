@@ -41,16 +41,17 @@ VALUES
   ('free', 'Free', 0, 'EUR', 'month', NULL, NULL, NULL, NULL, 0, TRUE,
    ARRAY['Riproduzione in background',
          'Comandi sulla schermata di blocco',
-         'Playlist e preferiti']),
+         'Playlist e preferiti',
+         'Fino a 10 video nuovi all’ora']),
   ('plus_monthly', 'Plus', 4.99, 'EUR', 'month', 'plus', '$rc_monthly',
    'plus:monthly', 'videospot_plus_monthly', 20, TRUE,
    ARRAY['Importa tutti i video di un canale in un tocco',
-         'Nessuna pubblicità, mai',
+         'Aggiungi video senza limiti',
          'Sostieni lo sviluppo di nuove funzioni']),
   ('plus_yearly', 'Plus', 39.99, 'EUR', 'year', 'plus', '$rc_annual',
    'plus:yearly', 'videospot_plus_yearly', 10, TRUE,
    ARRAY['Importa tutti i video di un canale in un tocco',
-         'Nessuna pubblicità, mai',
+         'Aggiungi video senza limiti',
          'Sostieni lo sviluppo di nuove funzioni'])
 ON CONFLICT (plan_key) DO UPDATE SET
   name = EXCLUDED.name,
@@ -97,7 +98,6 @@ BEGIN
 
   IF TG_OP = 'INSERT' THEN
     NEW.subscription_type := 'free';
-    NEW.subscription_expiry := NULL;
     NEW.current_period_end := NULL;
     NEW.subscription_product_id := NULL;
     NEW.subscription_store := NULL;
@@ -107,7 +107,6 @@ BEGIN
     NEW.subscription_updated_at := NULL;
   ELSE
     NEW.subscription_type := OLD.subscription_type;
-    NEW.subscription_expiry := OLD.subscription_expiry;
     NEW.current_period_end := OLD.current_period_end;
     NEW.subscription_product_id := OLD.subscription_product_id;
     NEW.subscription_store := OLD.subscription_store;

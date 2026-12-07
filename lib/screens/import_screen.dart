@@ -24,6 +24,7 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
   bool _isChannel = false;
   bool _busy = false;
   String? _hint;
+  bool _limitReached = false;
 
   @override
   void dispose() {
@@ -58,29 +59,43 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
     setState(() {
       _busy = true;
       _hint = null;
+      _limitReached = false;
     });
     try {
       final r = await ref
           .read(libraryProvider.notifier)
           .importUrl(url, isChannel: _isChannel);
       if (!mounted) return;
+      setState(() => _limitReached = r['status'] == 'limit');
       switch (r['status']) {
         case 'success':
-          final count = r['count'] ?? 1;
+          final count = r['count'] as int? ?? 1;
+          if (_isChannel && count == 0) {
+            setState(() => _hint =
+                'Hai già in libreria gli ultimi video di questo canale.');
+            return;
+          }
           showToast(
             context,
             _isChannel
-                ? '$count video aggiunti alla libreria'
+                ? (count == 1
+                    ? '1 video aggiunto alla libreria'
+                    : '$count video aggiunti alla libreria')
                 : 'Aggiunto alla libreria',
             icon: Icons.check_rounded,
           );
           context.pop();
-        case 'queued':
+        case 'limit':
           setState(() => _hint =
-              'Sei offline: il video verrà aggiunto appena torna la connessione.');
+              'Con il piano gratuito puoi aggiungere fino a 10 video all’ora. '
+              'Riprova più tardi, oppure passa a Plus per aggiungere senza limiti.');
+        case 'not_found':
+          setState(() => _hint = _isChannel
+              ? 'Non troviamo questo canale. Copia il link dalla pagina del canale e riprova.'
+              : 'Questo link non porta a un video disponibile. Controlla che sia pubblico e riprova.');
         default:
           setState(() => _hint =
-              'Questo link non porta a un video disponibile. Controlla che sia pubblico e riprova.');
+              'Connessione non riuscita. Controlla la rete e riprova.');
       }
     } catch (_) {
       if (mounted) {
@@ -174,6 +189,13 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
               if (_hint != null) ...[
                 const SizedBox(height: 16),
                 MessageBanner(message: _hint!, tone: BannerTone.info),
+              ],
+              if (_limitReached && !isPremium) ...[
+                const SizedBox(height: 12),
+                SecondaryButton(
+                  label: 'Scopri Plus',
+                  onPressed: () => context.push('/premium'),
+                ),
               ],
               const SizedBox(height: 28),
               PrimaryButton(

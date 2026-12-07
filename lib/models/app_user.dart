@@ -52,7 +52,7 @@ class AppUser {
       name: (row['name'] as String?) ?? 'Utente',
       avatarUrl: row['avatar'] as String?,
       role: (row['subscription_type'] as String?) ?? 'free',
-      currentPeriodEnd: date('current_period_end') ?? date('subscription_expiry'),
+      currentPeriodEnd: date('current_period_end'),
       subscriptionProductId: row['subscription_product_id'] as String?,
       subscriptionStore: row['subscription_store'] as String?,
       subscriptionPeriodType: row['subscription_period_type'] as String?,

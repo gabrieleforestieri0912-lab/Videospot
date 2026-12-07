@@ -5,8 +5,9 @@ version: 1.0.0+1
 
 environment:
   sdk: ">=3.11.0 <4.0.0"
-  # purchases_flutter 12 needs Flutter 3.41+.
-  flutter: ">=3.41.0"
+  # The current dependency set (pubspec.lock) needs Flutter 3.44+;
+  # purchases_flutter 12 alone needs 3.41+.
+  flutter: ">=3.44.0"
 
 dependencies:
   flutter:

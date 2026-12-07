@@ -1,10 +1,11 @@
 # Videospot (Flutter)
 
-A pure-black + violet Flutter app to listen to YouTube audio in the background, with lockscreen / Android Auto controls, playlists, favourites, sleep timer and a premium Stripe plan.
+A pure-black + violet Flutter app to listen to YouTube audio in the background, with lockscreen / Android Auto controls, playlists, favourites, sleep timer and a Plus subscription sold through Google Play and the App Store (via RevenueCat).
 
 ## Tech stack
 
-- **Flutter 3.22+ / Dart 3.4+**
+- **Flutter 3.44+**
+- **RevenueCat** (`purchases_flutter`) for in-app subscriptions
 - **Riverpod** for state management
 - **Supabase** for auth + Postgres + RLS (no Node.js backend anymore)
 - **`just_audio` + `audio_service`** for background playback with media notifications
@@ -72,10 +73,11 @@ Edit `.env` (only **public** keys — it is bundled into the app):
 ```
 SUPABASE_URL=https://xxxxxxxxxxxxx.supabase.co
 SUPABASE_ANON_KEY=eyJhbGciOi...
-STRIPE_PUBLISHABLE_KEY=pk_test_...
+REVENUECAT_ANDROID_KEY=goog_...
+REVENUECAT_IOS_KEY=appl_...
 ```
 
-> Never put `SUPABASE_SERVICE_ROLE_KEY` or `STRIPE_SECRET_KEY` in `.env`.
+> Never put `SUPABASE_SERVICE_ROLE_KEY` or the RevenueCat secret key (`sk_...`) in `.env`.
 > Those belong to the Supabase Edge Function secrets, not to the client app.
 
 ### 3. Supabase database
@@ -85,7 +87,10 @@ Supabase SQL editor (or run it with `psql`) on a fresh project. It creates the
 tables `users`, `videos`, `user_videos`, `playlists`, `playlist_videos`,
 `subscription_plans`, `feedback` — plus Row Level Security so users only see
 their own data, the INSERT/UPDATE policies the import flow needs on the shared
-`videos` catalog, and the seed rows for the two subscription plans.
+`videos` catalog, the subscription plans, and the server-side checks for Plus.
+
+On an existing database run the files in `supabase/migrations/` in order
+instead.
 
 ### 4. Configure Auth providers
 
@@ -125,15 +130,19 @@ flutter run -d ios
 - Queue: a list of `YtMediaItem`. **Stream URLs are resolved lazily** inside `skipToQueueItem(index)` because YouTube URLs expire (~6h).
 - Auto-advance on track end (`ProcessingState.completed`) by calling `skipToNext()` inside the handler.
 
-## Stripe / Premium (optional)
+## Subscriptions (Plus)
 
-The schema includes the `subscription_plans` table seeded with a Free and Premium plan. Wiring real Stripe checkout requires either a Supabase Edge Function or any web backend you control — see `account_screen.dart` for the UI hook.
+Purchases go through Google Play Billing and StoreKit via RevenueCat. The
+Edge Functions `revenuecat-webhook` and `revenuecat-sync` write the state to
+`public.users`; clients cannot change it. Free accounts can add 10 videos per
+hour (database trigger), Plus accounts are unlimited and can import whole
+channels. Setup steps: `docs/AUDIT_STORE.md`, section 4.3.
 
 ## Troubleshooting
 
 - **"Supabase env missing"** — `.env` not loaded or empty. Run `cp .env.example .env` and edit it.
 - **Lockscreen controls don't appear** — confirm `AudioService.init` ran in `main()` *before* `runApp()`.
-- **Network errors during import** — by design, the URL is saved into the offline queue and retried when the screen reloads.
+- **Network errors during import** — nothing is saved; the import screen asks to retry.
 - **YouTube block** — `youtube_explode_dart` periodically gets 429 from Google. Cached stream URLs (`_resolvedUrls`) make replays resilient.
 
 ## License

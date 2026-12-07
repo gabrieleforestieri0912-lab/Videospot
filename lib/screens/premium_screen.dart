@@ -21,7 +21,7 @@ import '../widgets/now_playing_bars.dart';
 
 const _fallbackFeatures = [
   'Importa tutti i video di un canale in un tocco',
-  'Nessuna pubblicità, mai',
+  'Aggiungi video senza limiti',
   'Sostieni lo sviluppo di nuove funzioni',
 ];
 

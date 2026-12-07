@@ -38,7 +38,7 @@ Le schermate nuove sono in `docs/redesign/*.png` (render dei widget con dati di 
 **Da fare tu dopo il merge**
 
 1. `flutter pub get` (nuove dipendenze: `flutter_localizations`, vincolo `intl` allargato).
-2. Sul DB esistente esegui `supabase/migrations/20261207120000_revenuecat_pricing.sql`: contiene `delete_my_account()`, i piani `Plus` mensile e annuale e tutto il necessario per RevenueCat.
+2. Sul DB esistente esegui, in ordine, i due file in `supabase/migrations/`: piani, RevenueCat, `delete_my_account()`, pulizia delle colonne Stripe e limite del piano gratuito.
 3. Configura RevenueCat, gli store e le Edge Functions (sezione 4.3).
 
 ---
@@ -67,7 +67,7 @@ Decidi questo **prima** di investire in IAP, schede store e marketing.
 
 Sbloccare funzioni nell'app con un pagamento Stripe viola Play Payments Policy e App Store 3.1.1. Dentro gli store servono Google Play Billing e StoreKit: ora l'app usa RevenueCat (sezione 4) e Stripe è stato rimosso. Eccezioni, se ti servono: link esterno al pagamento sullo storefront USA dell'App Store (dopo la sentenza Epic del 2025), condizioni alternative UE (DMA) per l'App Store e fatturazione alternativa di Play nello SEE. Tutte e tre hanno commissioni e requisiti di UI precisi.
 
-Il controllo "solo Plus importa i canali" è ancora **solo lato client**: chi modifica l'app lo aggira. Va spostato sul server usando `is_plus()` (sezione 4.5).
+Il limite del piano gratuito è applicato dal database (sezione 4.5): un'app modificata non può importare canali interi senza Plus.
 
 ### 2.3 Eliminazione dell'account: fatta in app, manca la pagina web
 
@@ -154,13 +154,14 @@ File:
 | Dove | Cosa |
 |---|---|
 | `supabase/migrations/20261207120000_revenuecat_pricing.sql` | Piani, colonne abbonamento, trigger di protezione, `subscription_events`, `is_plus()` |
+| `supabase/migrations/20261207130000_cleanup_and_import_limit.sql` | Elimina le colonne Stripe e `subscription_expiry`, limite di 10 video all'ora per il piano gratuito |
 | `supabase/functions/revenuecat-webhook` | Riceve gli eventi di RevenueCat |
 | `supabase/functions/revenuecat-sync` | Sincronizza l'utente loggato subito dopo un acquisto o un ripristino |
 | `lib/services/purchases_service.dart` | Wrapper di `purchases_flutter` |
 | `lib/providers/subscription_provider.dart` | Offering, `CustomerInfo`, `isPlusProvider`, acquisto e ripristino |
 | `lib/screens/premium_screen.dart` | Paywall, stato abbonamento, "Ripristina", "Gestisci abbonamento" |
 
-Stripe è stato rimosso (pacchetto, servizio, funzioni). Le colonne `stripe_*` restano nel DB ma non vengono usate: puoi eliminarle quando vuoi.
+Stripe è stato rimosso del tutto: pacchetto, servizio, funzioni e colonne `stripe_*` (la seconda migrazione le elimina).
 
 ### 4.2 Prodotti (devono coincidere ovunque)
 
@@ -174,7 +175,7 @@ Entitlement: `plus`. I prezzi mostrati nel paywall arrivano dallo store (`priceS
 ### 4.3 Configurazione, in ordine
 
 **Database**
-1. Sul database esistente esegui `supabase/migrations/20261207120000_revenuecat_pricing.sql` (SQL editor oppure `supabase db push`). È idempotente. Su un progetto nuovo basta `supabase/schema.sql`, che contiene già tutto.
+1. Sul database esistente esegui, in quest'ordine, `supabase/migrations/20261207120000_revenuecat_pricing.sql` e `supabase/migrations/20261207130000_cleanup_and_import_limit.sql` (SQL editor oppure `supabase db push`). Sono idempotenti. Su un progetto nuovo basta `supabase/schema.sql`, che contiene già tutto.
 
 **Google Play Console**
 2. Monetizza → Abbonamenti → crea `plus` con i piani base `monthly` (1 mese, rinnovo automatico) e `yearly` (1 anno). Una prova gratuita si aggiunge come offerta sul piano base: l'app la mostra da sola ("Prova gratis per 7 giorni").
@@ -222,7 +223,7 @@ supabase functions delete stripe-webhook
 ```
 
 **Build**
-16. `purchases_flutter` 12 richiede Flutter 3.41 o successivo (`pubspec.yaml` lo dichiara). Senza chiavi nel `.env`, o su desktop e web, l'app parte lo stesso e il paywall mostra "Acquisti non disponibili".
+16. Serve Flutter 3.44 o successivo: lo richiedono le dipendenze attuali (`purchases_flutter` da solo chiede 3.41). Senza chiavi nel `.env`, o su desktop e web, l'app parte lo stesso e il paywall mostra "Acquisti non disponibili".
 
 ### 4.4 Test
 
@@ -232,9 +233,16 @@ supabase functions delete stripe-webhook
 - Da provare: acquisto, prova gratuita, ripristino su un secondo dispositivo, disdetta (resta Plus fino alla scadenza), scadenza, cambio mensile ↔ annuale, rimborso, logout e login con un altro account.
 - Verifica sul DB: `select subscription_type, current_period_end, subscription_will_renew from users where id = '<uid>';`
 
-### 4.5 Cosa resta lato server
+### 4.5 Limite del piano gratuito, lato server
 
-L'import dei canali gira ancora sul client, quindi il limite "solo Plus" si aggira modificando l'app. La funzione `is_plus()` è pronta: quando sposti l'import in un'Edge Function, o vuoi limitare l'inserimento di video con una policy RLS, usa quella.
+L'import parla con YouTube dal telefono, quindi il database non può distinguere un import di canale da tanti import singoli. Controlla però l'effetto: un account gratuito aggiunge al massimo **10 video in un'ora** alla libreria. Un canale (25 video) non passa, mentre l'uso normale (un link alla volta) non se ne accorge. Plus non ha limiti.
+
+- Trigger `user_videos_free_limit` (AFTER INSERT): salvare progresso e preferiti non viene mai bloccato.
+- Trigger `user_videos_protect_created_at`: il client non può retrodatare i video per aggirare il conteggio.
+- `free_videos_left()` restituisce quanti video restano nell'ora (NULL per Plus).
+- Per cambiare il limite modifica il numero in `free_videos_per_hour()`.
+
+L'app intercetta l'errore e mostra "Con il piano gratuito puoi aggiungere fino a 10 video all'ora" con il tasto "Scopri Plus".
 
 ### 4.6 Requisiti di UI coperti dal paywall
 

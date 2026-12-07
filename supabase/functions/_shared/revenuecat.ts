@@ -116,11 +116,8 @@ export async function syncUser(
   if (!row) return null;
 
   const state = await fetchState(appUserId);
-  const { error } = await supabase.from("users").update({
-    ...state,
-    // Legacy column, kept in step for older app builds.
-    subscription_expiry: state.current_period_end,
-  }).eq("id", appUserId);
+  const { error } = await supabase.from("users").update(state)
+    .eq("id", appUserId);
   if (error) throw error;
   return state;
 }
