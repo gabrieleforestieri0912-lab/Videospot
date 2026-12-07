@@ -60,7 +60,6 @@ class SupabaseService {
       'id': id,
       'email': email,
       'name': name,
-      'subscription_type': 'free',
     });
   }
 
@@ -78,7 +77,6 @@ class SupabaseService {
     await _client.from('users').update({
       'name': user.name,
       'avatar': user.avatarUrl,
-      'subscription_type': user.role,
     }).eq('id', user.id);
   }
 
@@ -323,8 +321,19 @@ class SupabaseService {
 
   // ---------------------------------------------- subscription / plans
 
+  /// Asks the server to read the subscription from RevenueCat and store it
+  /// on the user row. Called right after a purchase or restore so Plus
+  /// unlocks without waiting for the webhook.
+  Future<void> syncSubscription() async {
+    await _client.functions.invoke('revenuecat-sync');
+  }
+
   Future<List<SubscriptionPlan>> fetchPlans() async {
-    final rows = await _client.from('subscription_plans').select().order('price');
+    final rows = await _client
+        .from('subscription_plans')
+        .select()
+        .eq('is_active', true)
+        .order('sort_order');
     return (rows as List)
         .cast<Map<String, dynamic>>()
         .map(SubscriptionPlan.fromRow)

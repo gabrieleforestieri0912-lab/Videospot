@@ -27,12 +27,15 @@ class AppConfig {
     return key;
   }
 
-  static String get stripePublishableKey =>
-      dotenv.env['STRIPE_PUBLISHABLE_KEY'] ?? '';
+  /// RevenueCat public SDK keys (Project settings → API keys). They are
+  /// meant to ship inside the app. The secret key (sk_…) lives only in the
+  /// Supabase Edge Functions.
+  static String get revenueCatAndroidKey =>
+      dotenv.env['REVENUECAT_ANDROID_KEY'] ?? '';
+  static String get revenueCatIosKey => dotenv.env['REVENUECAT_IOS_KEY'] ?? '';
 
-  // NOTE: the Stripe secret key and webhook secret deliberately do NOT live
-  // here. They are only used by the Supabase Edge Functions (server side).
-  // Reading them in the Flutter app would bundle them into the APK/IPA.
+  /// Entitlement that unlocks Plus, as named in RevenueCat.
+  static const String plusEntitlement = 'plus';
 
   static const String appName = 'Videospot';
   static const String supportEmail = 'support@videospot.app';

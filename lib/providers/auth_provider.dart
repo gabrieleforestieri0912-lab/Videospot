@@ -22,7 +22,10 @@ class CurrentUserController extends AsyncNotifier<AppUser?> {
     if (session == null) return null;
 
     final user = await supabase.fetchUserProfile(session.user.id);
-    if (user != null) return user;
+    if (user != null) {
+      await _identifyPurchases(user.id);
+      return user;
+    }
 
     // The auth user exists but the profile row is missing (e.g. sign-up with
     // email confirmation enabled never created it). Create it on the fly so
@@ -32,7 +35,22 @@ class CurrentUserController extends AsyncNotifier<AppUser?> {
       email: session.user.email ?? '',
       name: (session.user.userMetadata?['name'] as String?) ?? 'User',
     );
+    await _identifyPurchases(session.user.id);
     return supabase.fetchUserProfile(session.user.id);
+  }
+
+  /// Tells RevenueCat which Supabase user is buying, so purchases and the
+  /// webhook point at the same row. Never blocks sign-in.
+  Future<void> _identifyPurchases(String userId) async {
+    try {
+      await ref.read(purchasesServiceProvider).identify(userId);
+    } catch (_) {}
+  }
+
+  Future<void> _resetPurchases() async {
+    try {
+      await ref.read(purchasesServiceProvider).reset();
+    } catch (_) {}
   }
 
   /// Starts Google sign-in.
@@ -51,6 +69,7 @@ class CurrentUserController extends AsyncNotifier<AppUser?> {
 
   /// Sign out the current user.
   Future<void> signOut() async {
+    await _resetPurchases();
     await ref.read(supabaseServiceProvider).signOut();
     ref.invalidateSelf();
     state = const AsyncValue.data(null);
@@ -59,12 +78,18 @@ class CurrentUserController extends AsyncNotifier<AppUser?> {
   /// Deletes the account and everything in it, then signs out.
   Future<void> deleteAccount() async {
     await ref.read(supabaseServiceProvider).deleteAccount();
+    await _resetPurchases();
     ref.invalidateSelf();
     state = const AsyncValue.data(null);
   }
 
+  /// Re-reads the profile (e.g. after a purchase) without showing a
+  /// loading state.
   Future<void> refresh() async {
-    ref.invalidateSelf();
-    state = AsyncValue.data(await future);
+    final session = await ref.read(supabaseServiceProvider).currentSession();
+    if (session == null) return;
+    final user =
+        await ref.read(supabaseServiceProvider).fetchUserProfile(session.user.id);
+    state = AsyncValue.data(user);
   }
 }

@@ -1,18 +1,15 @@
-import 'dart:io';
-
 import 'package:audio_service/audio_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_stripe/flutter_stripe.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app.dart';
 import 'config/app_config.dart';
 import 'providers/audio_providers.dart';
 import 'providers/supabase_provider.dart';
+import 'services/purchases_service.dart';
 import 'services/storage_service.dart';
 import 'services/youtube_audio_handler.dart';
 
@@ -21,8 +18,6 @@ Future<void> main() async {
   SystemChrome.setPreferredOrientations([
     DeviceOrientation.portraitUp,
   ]);
-
-  final supportsStripe = !kIsWeb && (Platform.isAndroid || Platform.isIOS);
 
   // Loads .env (and silently no-ops if missing, AppConfig will then fail).
   try {
@@ -37,18 +32,9 @@ Future<void> main() async {
     publishableKey: AppConfig.supabasePublishableKey,
   );
 
-  // Stripe is optional: a missing key (or an emulator without Play Services)
-  // must not prevent the rest of the app from starting. The screen wakelock
-  // is handled by the audio handler only while audio is playing.
-  final stripeKey = AppConfig.stripePublishableKey;
-  if (supportsStripe && stripeKey.isNotEmpty) {
-    try {
-      Stripe.publishableKey = stripeKey;
-      await Stripe.instance.applySettings();
-    } catch (e) {
-      debugPrint('Stripe could not be initialised: $e');
-    }
-  }
+  // RevenueCat: a missing key or a device without a store must not stop the
+  // app from starting; purchases are simply unavailable then.
+  final purchases = await PurchasesService.init();
 
   // Bring up the background-audio service exposing our [VideoSpotAudioHandler].
   // This must happen before runApp() so the lockscreen notification is ready.
@@ -74,6 +60,7 @@ Future<void> main() async {
       overrides: [
         audioHandlerProvider.overrideWithValue(audioHandler),
         supabaseClientProvider.overrideWithValue(Supabase.instance.client),
+        purchasesServiceProvider.overrideWithValue(purchases),
       ],
       child: const VideoSpotApp(),
     ),

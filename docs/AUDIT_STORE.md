@@ -38,8 +38,8 @@ Le schermate nuove sono in `docs/redesign/*.png` (render dei widget con dati di 
 **Da fare tu dopo il merge**
 
 1. `flutter pub get` (nuove dipendenze: `flutter_localizations`, vincolo `intl` allargato).
-2. Lancia su Supabase la parte nuova di `supabase/schema.sql`: funzione `delete_my_account()` e i piani aggiornati (`Plus` mensile + annuale, con funzioni reali in italiano). Sul DB di produzione fai un `UPDATE` a mano invece di rieseguire l'`INSERT`.
-3. Imposta gli ID prezzo veri in `StripePrices` oppure, meglio, passa a RevenueCat (sezione 4).
+2. Sul DB esistente esegui `supabase/migrations/20261207120000_revenuecat_pricing.sql`: contiene `delete_my_account()`, i piani `Plus` mensile e annuale e tutto il necessario per RevenueCat.
+3. Configura RevenueCat, gli store e le Edge Functions (sezione 4.3).
 
 ---
 
@@ -65,9 +65,9 @@ Decidi questo **prima** di investire in IAP, schede store e marketing.
 
 ### 2.2 Pagamenti: Stripe non va bene per un abbonamento digitale venduto in app
 
-Sbloccare funzioni nell'app con un pagamento Stripe viola Play Payments Policy e App Store 3.1.1. Dentro gli store servono Google Play Billing e StoreKit (il piano è nella sezione 4). Eccezioni, se ti servono: link esterno al pagamento sullo storefront USA dell'App Store (dopo la sentenza Epic del 2025), condizioni alternative UE (DMA) per l'App Store e fatturazione alternativa di Play nello SEE. Tutte e tre hanno commissioni e requisiti di UI precisi.
+Sbloccare funzioni nell'app con un pagamento Stripe viola Play Payments Policy e App Store 3.1.1. Dentro gli store servono Google Play Billing e StoreKit: ora l'app usa RevenueCat (sezione 4) e Stripe è stato rimosso. Eccezioni, se ti servono: link esterno al pagamento sullo storefront USA dell'App Store (dopo la sentenza Epic del 2025), condizioni alternative UE (DMA) per l'App Store e fatturazione alternativa di Play nello SEE. Tutte e tre hanno commissioni e requisiti di UI precisi.
 
-Inoltre oggi il controllo "solo Premium importa i canali" è **solo lato client**: chi modifica l'app lo aggira. Va spostato sul server (Edge Function o RLS che legge `users.subscription_type`).
+Il controllo "solo Plus importa i canali" è ancora **solo lato client**: chi modifica l'app lo aggira. Va spostato sul server usando `is_plus()` (sezione 4.5).
 
 ### 2.3 Eliminazione dell'account: fatta in app, manca la pagina web
 
@@ -92,7 +92,7 @@ Inoltre oggi il controllo "solo Premium importa i canali" è **solo lato client*
 
 ### 2.6 Privacy e moduli degli store
 
-- L'informativa privacy e i termini sul sito dicono che l'app è gratuita e senza pagamenti (commit `a21fb92`). Con gli abbonamenti vanno aggiornati: chi incassa (Google/Apple o Stripe), quali dati (ID acquisto, stato abbonamento), per quanto tempo.
+- L'informativa privacy e i termini sul sito dicono che l'app è gratuita e senza pagamenti (commit `a21fb92`). Con gli abbonamenti vanno aggiornati: chi incassa (Google e Apple, con RevenueCat come responsabile del trattamento), quali dati (ID acquisto, stato abbonamento), per quanto tempo.
 - Compila **Sicurezza dei dati** (Play) e **Privacy dell'app** (App Store): email e nome (account), ID utente, cronologia di ascolto (libreria/progresso), feedback, dati di acquisto.
 - Il piano gratuito nel DB prometteva funzioni che non esistono (320 kbps, download offline, statistiche avanzate, sync). Le ho tolte dal seed: un abbonamento che promette funzioni mancanti viene rifiutato (Apple 3.1.2 e 2.3.1).
 
@@ -106,7 +106,7 @@ Inoltre oggi il controllo "solo Premium importa i canali" è **solo lato client*
 - Test: la cartella `test/` non esiste. Almeno i test dei modelli (`Video`, `SubscriptionPlan`), del parsing degli URL in `YouTubeService` e un test widget per schermata.
 - CI: nessuna. Una GitHub Action con `flutter analyze`, `flutter test` e `flutter build appbundle` su ogni PR.
 - Configurazione: `.env` viene incluso negli asset dell'APK. Ora contiene solo chiavi pubbliche, ma è meglio passarle con `--dart-define-from-file` e togliere `flutter_dotenv`.
-- Dipendenze: 59 pacchetti hanno versioni più nuove. `flutter_stripe` resta inizializzato in `main.dart` ma il checkout passa dal browser: se resti su Stripe-web puoi toglierlo (APK più leggero, meno permessi).
+- Dipendenze: molti pacchetti hanno versioni più nuove (`flutter pub outdated`). `flutter_stripe` è stato tolto.
 
 **Prodotto**
 - Lingue: l'app ora è tutta in italiano, con testi scritti nel codice. Per la scheda in inglese sposta le stringhe in file ARB (`flutter gen-l10n`).
@@ -125,123 +125,131 @@ Inoltre oggi il controllo "solo Premium importa i canali" è **solo lato client*
 
 ---
 
-## 4. Come implementare gli abbonamenti
+## 4. Abbonamenti con RevenueCat (implementato)
 
-### 4.1 Architettura consigliata
+### 4.1 Come funziona
 
 ```
  App (Flutter)                RevenueCat                  Supabase
  ─────────────                ──────────                  ────────
- purchases_flutter  ──────►  Play Billing / StoreKit
-   logIn(supabaseUserId)      valida le ricevute
-   getOfferings()             gestisce rinnovi,
-   purchasePackage()          rimborsi, prove
-   restorePurchases()               │
-        ▲                           │ webhook
-        │ CustomerInfo              ▼
-        │ (UI immediata)      Edge Function  ─────────►  users.subscription_type
-        │                     revenuecat-webhook          users.current_period_end
-        └──────────────────── RLS / Edge Functions leggono da qui (fonte di verità)
+ PurchasesService   ──────►  Play Billing / StoreKit
+   logIn(supabaseUserId)      valida le ricevute,
+   getOfferings()             rinnovi, prove, rimborsi
+   purchase(package)                │
+   restorePurchases()               │ webhook
+        │                           ▼
+        │                     revenuecat-webhook  ────►  users.subscription_*
+        │                     (rilegge lo stato           subscription_events
+        │                      da RevenueCat)
+        └── dopo l'acquisto ► revenuecat-sync ─────────►  users (solo il chiamante)
 ```
 
-Perché RevenueCat e non `in_app_purchase` diretto: con il pacchetto ufficiale dovresti scrivere tu la validazione delle ricevute di Google e Apple, le notifiche server-to-server (RTDN / App Store Server Notifications), rinnovi, periodi di grazia, rimborsi e ripristino. RevenueCat è gratis fino a 2.500 $ di ricavi mensili e può gestire anche Stripe, così web e store finiscono nello stesso "entitlement".
+- L'app usa `CustomerInfo` per sbloccare subito la UI (`isPlusProvider`), e il DB per tutto il resto.
+- Il webhook non si fida del payload: per ogni utente coinvolto rilegge lo stato da `GET /v1/subscribers/{id}` con la chiave segreta. Eventi duplicati, fuori ordine, trasferimenti e alias si risolvono da soli.
+- I client non possono più scriversi `subscription_type = 'premium'` da soli: un trigger lo impedisce (prima la policy `users_policy` lo permetteva).
+- `CANCELLATION` non toglie l'accesso: l'utente resta Plus fino alla scadenza. Durante il periodo di grazia resta Plus e vede l'avviso "Problema col pagamento".
 
-### 4.2 Passi
+File:
 
-**Negli store**
-1. Play Console → Monetizza → Abbonamenti: `plus` con due piani base, `monthly` e `yearly` (eventuale prova gratuita come offerta).
-2. App Store Connect → Abbonamenti: gruppo "Videospot Plus" con `plus_monthly` e `plus_yearly`. Compila il contratto Paid Apps e i dati fiscali e bancari.
-3. Collega le service account (Play) e la chiave In-App Purchase (Apple) in RevenueCat.
+| Dove | Cosa |
+|---|---|
+| `supabase/migrations/20261207120000_revenuecat_pricing.sql` | Piani, colonne abbonamento, trigger di protezione, `subscription_events`, `is_plus()` |
+| `supabase/functions/revenuecat-webhook` | Riceve gli eventi di RevenueCat |
+| `supabase/functions/revenuecat-sync` | Sincronizza l'utente loggato subito dopo un acquisto o un ripristino |
+| `lib/services/purchases_service.dart` | Wrapper di `purchases_flutter` |
+| `lib/providers/subscription_provider.dart` | Offering, `CustomerInfo`, `isPlusProvider`, acquisto e ripristino |
+| `lib/screens/premium_screen.dart` | Paywall, stato abbonamento, "Ripristina", "Gestisci abbonamento" |
 
-**In RevenueCat**
-4. Entitlement `plus`; offering `default` con i pacchetti `$rc_monthly` e `$rc_annual` collegati ai prodotti dei due store.
-5. Webhook verso `https://<progetto>.supabase.co/functions/v1/revenuecat-webhook` con un header `Authorization` segreto.
+Stripe è stato rimosso (pacchetto, servizio, funzioni). Le colonne `stripe_*` restano nel DB ma non vengono usate: puoi eliminarle quando vuoi.
 
-**Nell'app**
-6. `flutter pub add purchases_flutter`, poi inizializza in `main.dart`:
+### 4.2 Prodotti (devono coincidere ovunque)
 
-```dart
-await Purchases.configure(
-  PurchasesConfiguration(Platform.isIOS
-      ? const String.fromEnvironment('RC_IOS_KEY')
-      : const String.fromEnvironment('RC_ANDROID_KEY')),
-);
+| Piano | Prezzo | Pacchetto RevenueCat | Google Play | App Store |
+|---|---|---|---|---|
+| Mensile | 4,99 € | `$rc_monthly` | abbonamento `plus`, piano base `monthly` | `videospot_plus_monthly` |
+| Annuale | 39,99 € | `$rc_annual` | abbonamento `plus`, piano base `yearly` | `videospot_plus_yearly` |
+
+Entitlement: `plus`. I prezzi mostrati nel paywall arrivano dallo store (`priceString`), quelli in `subscription_plans` servono solo da riserva quando lo store non risponde. Se cambi un id, aggiornalo anche nella tabella.
+
+### 4.3 Configurazione, in ordine
+
+**Database**
+1. Sul database esistente esegui `supabase/migrations/20261207120000_revenuecat_pricing.sql` (SQL editor oppure `supabase db push`). È idempotente. Su un progetto nuovo basta `supabase/schema.sql`, che contiene già tutto.
+
+**Google Play Console**
+2. Monetizza → Abbonamenti → crea `plus` con i piani base `monthly` (1 mese, rinnovo automatico) e `yearly` (1 anno). Una prova gratuita si aggiunge come offerta sul piano base: l'app la mostra da sola ("Prova gratis per 7 giorni").
+3. Per creare prodotti serve un'app già caricata con il permesso Billing: carica un AAB nella traccia di test interno (`purchases_flutter` aggiunge il permesso).
+4. Crea un service account con accesso alle API finanziarie e collegalo in RevenueCat (Project settings → Google Play). Attiva anche le notifiche in tempo reale (RTDN) dal pannello di RevenueCat.
+
+**App Store Connect** (quando il progetto iOS sarà pronto, vedi 2.4)
+5. Contratto Paid Apps, dati fiscali e bancari.
+6. Gruppo di abbonamenti "Videospot Plus" con `videospot_plus_monthly` e `videospot_plus_yearly`.
+7. Chiave In-App Purchase (.p8) caricata in RevenueCat. In Xcode: capability **In-App Purchase**.
+
+**RevenueCat**
+8. Products: importa i prodotti dei due store.
+9. Entitlements: `plus`, con tutti e quattro i prodotti collegati.
+10. Offerings: offering `default` (impostata come current) con `$rc_monthly` e `$rc_annual`.
+11. API keys: copia la chiave pubblica Android (`goog_…`) e iOS (`appl_…`) nel `.env` dell'app come `REVENUECAT_ANDROID_KEY` e `REVENUECAT_IOS_KEY`. Crea anche una **secret key v1** (`sk_…`) per Supabase.
+12. Integrations → Webhooks: URL `https://<progetto>.supabase.co/functions/v1/revenuecat-webhook`, header Authorization con un valore casuale lungo (ad esempio `openssl rand -hex 32`).
+
+**Supabase Edge Functions**
+13. Imposta i segreti:
+
+```bash
+supabase secrets set REVENUECAT_SECRET_API_KEY=sk_... REVENUECAT_WEBHOOK_AUTH=<lo stesso valore del punto 12>
 ```
 
-7. Dopo il login collega l'utente Supabase, così webhook e DB parlano dello stesso ID (in `CurrentUserController.build`, e `Purchases.logOut()` in `signOut`):
+   `REVENUECAT_ENTITLEMENT_ID` è facoltativo (predefinito `plus`).
+14. Pubblica le funzioni. Il webhook non riceve un JWT Supabase, quindi va pubblicato senza verifica:
 
-```dart
-await Purchases.logIn(session.user.id);
+```bash
+supabase functions deploy revenuecat-webhook --no-verify-jwt
 ```
 
-8. Sostituisci `StripeService` con un `PurchasesService` e fai leggere al paywall le offerte dallo store, non dal DB. I prezzi vanno mostrati come li restituisce lo store (`priceString`, già nella valuta e nel formato del paese):
-
-```dart
-final offerings = await Purchases.getOfferings();
-final packages = offerings.current?.availablePackages ?? [];
-// package.storeProduct.priceString  → "4,99 €"
-// package.packageType               → PackageType.monthly / annual
-
-Future<bool> buy(Package p) async {
-  try {
-    final result = await Purchases.purchasePackage(p);
-    return result.customerInfo.entitlements.active.containsKey('plus');
-  } on PlatformException catch (e) {
-    if (PurchasesErrorHelper.getErrorCode(e) ==
-        PurchasesErrorCode.purchaseCancelledError) return false;
-    rethrow;
-  }
-}
-
-Future<bool> restore() async =>
-    (await Purchases.restorePurchases()).entitlements.active.containsKey('plus');
+```bash
+supabase functions deploy revenuecat-sync
 ```
 
-   `PremiumScreen` è già pronta: basta sostituire `_subscribe`, prendere i piani dalle `Package` invece che da `subscriptionProvider` e aggiungere il tasto "Ripristina acquisti" in alto a destra.
+15. Elimina le vecchie funzioni Stripe dal progetto, se erano pubblicate:
 
-9. Per una UI immediata ascolta `Purchases.addCustomerInfoUpdateListener` e fai `ref.invalidate(currentUserProvider)`. Per sbloccare le funzioni, però, fidati del DB aggiornato dal webhook.
-
-**Su Supabase**
-10. Edge Function `revenuecat-webhook`, sullo stesso schema di `stripe-webhook`:
-
-```ts
-serve(async (req) => {
-  if (req.headers.get("Authorization") !== `Bearer ${Deno.env.get("RC_WEBHOOK_SECRET")}`)
-    return new Response("unauthorized", { status: 401 });
-  const { event } = await req.json();
-  const active = ["INITIAL_PURCHASE", "RENEWAL", "PRODUCT_CHANGE", "UNCANCELLATION"]
-    .includes(event.type);
-  const ended = ["EXPIRATION"].includes(event.type);
-  if (!active && !ended) return new Response("ignored");
-  await supabase.from("users").update({
-    subscription_type: active ? "premium" : "free",
-    current_period_end: event.expiration_at_ms
-      ? new Date(event.expiration_at_ms).toISOString() : null,
-  }).eq("id", event.app_user_id);
-  return new Response("ok");
-});
+```bash
+supabase functions delete stripe-checkout
 ```
 
-   `CANCELLATION` non revoca subito l'accesso: l'utente resta Plus fino a `EXPIRATION`.
-11. Sposta il controllo "import canale solo Plus" sul server: un'Edge Function `import-channel` che legge `users.subscription_type` prima di inserire i video.
+```bash
+supabase functions delete stripe-webhook
+```
 
-**Test**
-12. Play: tester di licenza e la traccia di test interno. Apple: file di configurazione StoreKit in Xcode, poi utenti Sandbox. Prova acquisto, rinnovo accelerato, disdetta, rimborso, ripristino su un secondo dispositivo, cambio piano mensile ↔ annuale.
+**Build**
+16. `purchases_flutter` 12 richiede Flutter 3.41 o successivo (`pubspec.yaml` lo dichiara). Senza chiavi nel `.env`, o su desktop e web, l'app parte lo stesso e il paywall mostra "Acquisti non disponibili".
 
-### 4.3 Requisiti di UI già coperti dal nuovo paywall
+### 4.4 Test
 
-- Prezzo e periodo accanto al tasto ("Abbonati a 39,99 € all'anno").
-- Testo sul rinnovo automatico e sulla possibilità di disdire.
-- Link a Termini e Privacy.
-- Nessuna funzione promessa che non esista (feature lette dal DB, seed corretto).
+- Dal pannello RevenueCat invia un evento di test al webhook: deve rispondere 200 e comparire in `subscription_events`.
+- Play: aggiungi il tuo account ai tester di licenza e installa dalla traccia di test interno. Gli abbonamenti di test si rinnovano ogni 5 minuti (mensile) e scadono dopo 6 rinnovi.
+- Apple: file StoreKit Configuration in Xcode, poi account Sandbox.
+- Da provare: acquisto, prova gratuita, ripristino su un secondo dispositivo, disdetta (resta Plus fino alla scadenza), scadenza, cambio mensile ↔ annuale, rimborso, logout e login con un altro account.
+- Verifica sul DB: `select subscription_type, current_period_end, subscription_will_renew from users where id = '<uid>';`
 
-Mancano ancora (arrivano con RevenueCat): "Ripristina acquisti", "Gestisci abbonamento" e la descrizione della prova gratuita, se la attivi ("7 giorni gratis, poi 39,99 € all'anno").
+### 4.5 Cosa resta lato server
+
+L'import dei canali gira ancora sul client, quindi il limite "solo Plus" si aggira modificando l'app. La funzione `is_plus()` è pronta: quando sposti l'import in un'Edge Function, o vuoi limitare l'inserimento di video con una policy RLS, usa quella.
+
+### 4.6 Requisiti di UI coperti dal paywall
+
+- Prezzo e periodo accanto al tasto ("Abbonati a 39,99 € all'anno"), prezzo mensile equivalente e percentuale di risparmio.
+- Prova gratuita descritta con il prezzo che segue.
+- Testo sul rinnovo automatico e sulla disdetta, link a Termini e Privacy.
+- "Ripristina" in alto a destra e "Gestisci abbonamento" che apre la pagina dello store.
+- Avviso di pagamento non riuscito durante il periodo di grazia, anche nella schermata Account.
+
 
 ---
 
 ## 5. Ordine consigliato
 
 1. Decidi la questione YouTube (2.1): cambia cosa ha senso fare dopo.
-2. Se resti su YouTube: distribuisci l'APK fuori dagli store, tieni Stripe e sposta il gating sul server.
-3. Se vai sugli store con contenuti consentiti: RevenueCat (sez. 4), Sign in with Apple, progetto iOS, firma Android e targetSdk, moduli privacy, poi le schede store.
+2. Se resti su YouTube fuori dagli store: RevenueCat può gestire anche pagamenti web (Stripe o RevenueCat Web Billing) sullo stesso entitlement `plus`.
+3. Se vai sugli store con contenuti consentiti: configura RevenueCat e gli store (sez. 4.3), Sign in with Apple, progetto iOS, firma Android e targetSdk, moduli privacy, poi le schede store.
 4. In parallelo: crash reporting, CI e test di base.

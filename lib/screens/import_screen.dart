@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../providers/auth_provider.dart';
+import '../providers/subscription_provider.dart';
 import '../providers/library_provider.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
@@ -49,8 +49,7 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
     final url = _urlCtrl.text.trim();
 
     if (_isChannel) {
-      final user = ref.read(currentUserProvider).valueOrNull;
-      if (user == null || !user.isPremium) {
+      if (!ref.read(isPlusProvider)) {
         context.push('/premium');
         return;
       }
@@ -95,8 +94,7 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isPremium =
-        ref.watch(currentUserProvider).valueOrNull?.isPremium ?? false;
+    final isPremium = ref.watch(isPlusProvider);
 
     return Scaffold(
       appBar: AppBar(

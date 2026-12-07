@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../config/app_config.dart';
 import '../models/app_user.dart';
 import '../providers/auth_provider.dart';
+import '../providers/subscription_provider.dart';
 import '../providers/supabase_provider.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
@@ -113,8 +114,7 @@ class AccountScreen extends ConsumerWidget {
   }
 
   Future<void> _confirmDelete(BuildContext context, WidgetRef ref) async {
-    final isPremium =
-        ref.read(currentUserProvider).valueOrNull?.isPremium ?? false;
+    final isPremium = ref.read(isPlusProvider);
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -265,18 +265,26 @@ class _Profile extends StatelessWidget {
   }
 }
 
-class _PlanCard extends StatelessWidget {
+class _PlanCard extends ConsumerWidget {
   const _PlanCard({required this.user});
   final AppUser user;
 
   @override
-  Widget build(BuildContext context) {
-    final renew = user.currentPeriodEnd ?? user.subscriptionExpiry;
-    final detail = user.isPremium
-        ? (renew != null
-            ? 'Si rinnova il ${DateFormat('d MMMM y', 'it').format(renew)}'
-            : 'Abbonamento attivo')
-        : 'Importa canali interi e sostieni lo sviluppo.';
+  Widget build(BuildContext context, WidgetRef ref) {
+    final isPlus = ref.watch(isPlusProvider);
+    final end = user.currentPeriodEnd;
+    final date = end != null ? DateFormat('d MMMM y', 'it').format(end) : null;
+    final detail = !isPlus
+        ? 'Importa canali interi e sostieni lo sviluppo.'
+        : user.billingIssue
+            ? 'Problema col pagamento: controlla lo store.'
+            : date == null
+                ? 'Abbonamento attivo'
+                : user.willRenew == false
+                    ? 'Attivo fino al $date'
+                    : user.isTrial
+                        ? 'Prova gratuita fino al $date'
+                        : 'Si rinnova il $date';
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20),
       child: Material(
@@ -294,7 +302,7 @@ class _PlanCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        user.isPremium ? 'Videospot Plus' : 'Piano gratuito',
+                        isPlus ? 'Videospot Plus' : 'Piano gratuito',
                         style: AppType.heading.copyWith(fontSize: 19),
                       ),
                       const SizedBox(height: 4),
@@ -303,8 +311,13 @@ class _PlanCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 12),
-                if (user.isPremium)
-                  const Icon(Icons.chevron_right_rounded, color: AppColors.smoke)
+                if (isPlus)
+                  Icon(
+                    user.billingIssue
+                        ? Icons.error_outline_rounded
+                        : Icons.chevron_right_rounded,
+                    color: user.billingIssue ? AppColors.danger : AppColors.smoke,
+                  )
                 else
                   Container(
                     padding:
