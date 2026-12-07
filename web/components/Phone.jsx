@@ -1,20 +1,15 @@
-export default function Phone({
-  src,
-  alt,
-  size = "phone--lg",
-  className = "",
-  eager = false,
-}) {
+export default function Phone({ src, alt, eager = false, className = "" }) {
   return (
-    <div className={`phone ${size} ${className}`}>
-      <div className="phone__screen">
-        <img
-          src={src}
-          alt={alt}
-          loading={eager ? "eager" : "lazy"}
-          fetchPriority={eager ? "high" : "auto"}
-        />
-      </div>
+    <div className={`phone ${className}`}>
+      <img
+        className="phone__screen"
+        src={src}
+        alt={alt}
+        width="786"
+        height="1704"
+        loading={eager ? "eager" : "lazy"}
+        decoding="async"
+      />
     </div>
   );
 }

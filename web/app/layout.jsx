@@ -1,38 +1,48 @@
+import localFont from "next/font/local";
 import Nav from "@/components/Nav";
 import Footer from "@/components/Footer";
 import "./globals.css";
 
+// Same families the Flutter app bundles (assets/fonts).
+const display = localFont({
+  src: "./fonts/FunnelDisplay-Medium.ttf",
+  weight: "500",
+  variable: "--font-display",
+  display: "swap",
+});
+
+const text = localFont({
+  src: [
+    { path: "./fonts/FunnelSans-Regular.ttf", weight: "400" },
+    { path: "./fonts/FunnelSans-Medium.ttf", weight: "500" },
+    { path: "./fonts/FunnelSans-SemiBold.ttf", weight: "600" },
+  ],
+  variable: "--font-text",
+  display: "swap",
+});
+
+const TITLE = "Videospot: ascolta YouTube a schermo spento";
+const DESCRIPTION =
+  "Salva i video di YouTube e ascoltali in background, con i comandi sulla schermata di blocco e il timer per dormire. Gratis per Android 8.0 o superiore.";
+
 export const metadata = {
   metadataBase: new URL("https://videospot-app.vercel.app"),
-  title: {
-    default: "Videospot: l'audio dei video a schermo spento",
-    template: "%s - Videospot",
-  },
-  description:
-    "Videospot riproduce l'audio dei video di YouTube, TikTok e Instagram a telefono bloccato, con play, pausa e salto nella notifica. APK gratuito per Android 8.0 o superiore.",
+  title: { default: TITLE, template: "%s - Videospot" },
+  description: DESCRIPTION,
   applicationName: "Videospot",
-  other: {
-    "site-kind": "software",
-    "page-type": "software",
-  },
   openGraph: {
     type: "website",
     locale: "it_IT",
     siteName: "Videospot",
-    title: "Videospot: l'audio dei video a schermo spento",
-    description:
-      "Riproduce l'audio dei video di YouTube, TikTok e Instagram a telefono bloccato. APK gratuito per Android 8.0 o superiore.",
+    title: TITLE,
+    description: DESCRIPTION,
     images: [{ url: "/share.jpg", width: 1200, height: 630 }],
   },
   twitter: {
     card: "summary_large_image",
-    title: "Videospot: l'audio dei video a schermo spento",
-    description:
-      "Riproduce l'audio dei video di YouTube, TikTok e Instagram a telefono bloccato.",
+    title: TITLE,
+    description: DESCRIPTION,
     images: ["/share.jpg"],
-  },
-  icons: {
-    icon: "/icon.svg",
   },
 };
 
@@ -41,41 +51,16 @@ export const viewport = {
   initialScale: 1,
   viewportFit: "cover",
   themeColor: "#000000",
+  colorScheme: "dark",
 };
-
-const ENTER =
-  "document.documentElement.classList.add('m-enter');setTimeout(function(){document.documentElement.classList.add('m-enter-done')},700);";
 
 export default function RootLayout({ children }) {
   return (
-    <html
-      lang="it"
-      data-type="software"
-      data-radius="round"
-      data-buttons="solid"
-      data-motion
-    >
-      <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link
-          rel="preconnect"
-          href="https://fonts.gstatic.com"
-          crossOrigin="anonymous"
-        />
-        <link
-          href="https://fonts.googleapis.com/css2?family=Funnel+Display:wght@400..700&family=Funnel+Sans:wght@400..600&family=DM+Mono:wght@400;500&display=swap"
-          rel="stylesheet"
-        />
-        <link rel="stylesheet" href="/assets/motion/motion.css" />
-        <script dangerouslySetInnerHTML={{ __html: ENTER }} />
-      </head>
+    <html lang="it" className={`${display.variable} ${text.variable}`}>
       <body>
         <Nav />
         {children}
         <Footer />
-        <script type="module" src="/assets/skill/system.js" />
-        <script type="module" src="/assets/skill/motion/motion.js" />
-        <script type="module" src="/assets/skill/layout/layout.js" />
       </body>
     </html>
   );

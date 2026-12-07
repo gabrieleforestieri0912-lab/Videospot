@@ -2,51 +2,39 @@ import Link from "next/link";
 import { APK } from "./constants";
 
 const LINKS = [
+  { href: "/#app", label: "L'app" },
   { href: "/#funzioni", label: "Funzioni" },
-  { href: "/#come", label: "Come funziona" },
-  { href: "/#piattaforme", label: "Piattaforme" },
-  { href: "/#faq", label: "Domande" },
+  { href: "/#plus", label: "Plus" },
+  { href: "/#domande", label: "Domande" },
 ];
+
+export function Brand() {
+  return (
+    <Link className="brand" href="/" aria-label="Videospot, home">
+      <img src="/app/mark.png" alt="" width="32" height="32" />
+      <span>Videospot</span>
+    </Link>
+  );
+}
 
 export default function Nav() {
   return (
     <header className="nav">
+      <a className="skip" href="#contenuto">
+        Vai al contenuto
+      </a>
       <div className="wrap nav__bar">
-        <a className="skip-link" href="#contenuto">
-          Vai al contenuto
-        </a>
-        <Link className="nav__logo" href="/" aria-label="Videospot, home">
-          <span className="brandmark" aria-hidden="true">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/assets/videospot.png" alt="" />
-          </span>
-          Videospot
-        </Link>
-        <nav className="nav__links" aria-label="Principale">
-          {LINKS.map((link) => (
-            <div className="nav__item" key={link.href}>
-              <Link className="nav__link" href={link.href}>
-                {link.label}
-              </Link>
-            </div>
+        <Brand />
+        <nav className="nav__links" aria-label="Sezioni">
+          {LINKS.map((l) => (
+            <Link key={l.href} href={l.href}>
+              {l.label}
+            </Link>
           ))}
         </nav>
-        <div className="nav__actions">
-          <a className="btn btn--primary" href={APK}>
-            Scarica l&apos;APK
-          </a>
-        </div>
-        <button className="nav__toggle" type="button" aria-expanded="false" aria-label="Menu">
-          <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
-            <path
-              d="M2 5h14M2 13h14"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.6"
-              strokeLinecap="round"
-            />
-          </svg>
-        </button>
+        <a className="btn btn--primary btn--sm" href={APK}>
+          Scarica l&apos;APK
+        </a>
       </div>
     </header>
   );
