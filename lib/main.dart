@@ -8,7 +8,11 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'app.dart';
 import 'config/app_config.dart';
 import 'providers/audio_providers.dart';
+import 'providers/library_provider.dart';
+import 'providers/onboarding_provider.dart';
 import 'providers/supabase_provider.dart';
+import 'services/download_paths.dart';
+import 'services/local_store.dart';
 import 'services/purchases_service.dart';
 import 'services/storage_service.dart';
 import 'services/youtube_audio_handler.dart';
@@ -31,6 +35,14 @@ Future<void> main() async {
     url: AppConfig.supabaseUrl,
     publishableKey: AppConfig.supabasePublishableKey,
   );
+
+  // The library lives on the phone: load it (and find downloaded audio)
+  // before the first frame, so it shows at once, even offline.
+  await DownloadPaths.init();
+  final store = await LocalStore.open();
+  // Users signed in before this version already know the app.
+  final onboarded = await LocalStorageService.onboarded() ||
+      Supabase.instance.client.auth.currentSession != null;
 
   // RevenueCat: a missing key or a device without a store must not stop the
   // app from starting; purchases are simply unavailable then.
@@ -61,6 +73,8 @@ Future<void> main() async {
         audioHandlerProvider.overrideWithValue(audioHandler),
         supabaseClientProvider.overrideWithValue(Supabase.instance.client),
         purchasesServiceProvider.overrideWithValue(purchases),
+        localStoreProvider.overrideWithValue(store),
+        onboardedProvider.overrideWith((ref) => onboarded),
       ],
       child: const VideoSpotApp(),
     ),

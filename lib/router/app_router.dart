@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../providers/auth_provider.dart';
+import '../providers/onboarding_provider.dart';
 import '../screens/account_screen.dart';
 import '../screens/gallery_screen.dart';
 import '../screens/home_shell.dart';
@@ -19,26 +19,19 @@ import '../theme/app_motion.dart';
 final appRouterProvider = Provider<GoRouter>((ref) {
   return GoRouter(
     initialLocation: '/gallery',
-    refreshListenable: _AuthRefreshNotifier(ref),
+    refreshListenable: _OnboardingRefresh(ref),
+    // No sign-in needed: the library is on the phone. The welcome screen
+    // shows once, until "Inizia" (or a first shared link).
     redirect: (context, state) {
-      final userAsync = ref.read(currentUserProvider);
-
-      // While the initial session is being restored, don't redirect yet:
-      // otherwise a signed-in user is briefly bounced to /welcome on launch.
-      if (userAsync.isLoading && !userAsync.hasValue) return null;
-
-      final user = userAsync.valueOrNull;
-      final isAuthRoute = state.matchedLocation == '/login' ||
-          state.matchedLocation == '/register';
+      final onboarded = ref.read(onboardedProvider);
       final isWelcome = state.matchedLocation == '/welcome';
-
-      if (user == null && !isAuthRoute && !isWelcome) return '/welcome';
-      if (user != null && (isAuthRoute || isWelcome)) return '/gallery';
+      if (!onboarded && !isWelcome) return '/welcome';
+      if (onboarded && isWelcome) return '/gallery';
       return null;
     },
     routes: [
       GoRoute(path: '/welcome', builder: (_, __) => const WelcomeScreen()),
-      // Kept for old deep links: sign-in happens on the welcome screen.
+      // Kept for old deep links.
       GoRoute(path: '/login', redirect: (_, __) => '/welcome'),
       GoRoute(path: '/register', redirect: (_, __) => '/welcome'),
       ShellRoute(
@@ -110,8 +103,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
   );
 });
 
-class _AuthRefreshNotifier extends ChangeNotifier {
-  _AuthRefreshNotifier(Ref ref) {
-    ref.listen(currentUserProvider, (_, __) => notifyListeners());
+class _OnboardingRefresh extends ChangeNotifier {
+  _OnboardingRefresh(Ref ref) {
+    ref.listen(onboardedProvider, (_, __) => notifyListeners());
   }
 }

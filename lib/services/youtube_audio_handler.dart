@@ -8,6 +8,7 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 import 'package:youtube_explode_dart/youtube_explode_dart.dart' as yt;
 
 import '../models/video.dart';
+import 'download_paths.dart';
 
 /// Repeat behaviour applied when a track ends (or when a skip goes past the
 /// end of the queue).
@@ -320,7 +321,9 @@ class VideoSpotAudioHandler extends BaseAudioHandler with SeekHandler {
     ));
 
     try {
-      final uri = await _resolveUrl(item.id);
+      // A downloaded video plays from its file, with or without network.
+      final local = DownloadPaths.existing(item.id);
+      final uri = local != null ? Uri.file(local.path) : await _resolveUrl(item.id);
       await _player.setAudioSource(AudioSource.uri(uri));
       // Do not await play(): its future resolves when playback ends, which
       // would keep _skipToQueueItemInternal (and the serialised action queue)

@@ -4,6 +4,7 @@ import 'package:shimmer/shimmer.dart';
 
 import '../models/video.dart';
 import '../providers/audio_providers.dart';
+import '../providers/download_provider.dart';
 import '../services/youtube_audio_handler.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
@@ -40,6 +41,8 @@ class VideoTile extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final (current, playing) = _nowPlaying(ref, video);
+    final download = ref.watch(
+        downloadsProvider.select((d) => d[video.youtubeId]));
     final progress = video.completed
         ? 1.0
         : (video.progressDuration > 0
@@ -113,13 +116,36 @@ class VideoTile extends ConsumerWidget {
                       ),
                     ],
                   ),
-                  if (video.durationSeconds > 0) ...[
+                  if (video.durationSeconds > 0 || download != null) ...[
                     const SizedBox(height: 2),
-                    Text(
-                      video.completed
-                          ? '${video.formattedDuration}, ascoltato'
-                          : video.formattedDuration,
-                      style: AppType.caption,
+                    Row(
+                      children: [
+                        if (download != null) ...[
+                          Icon(
+                            download.done
+                                ? Icons.download_done_rounded
+                                : Icons.downloading_rounded,
+                            size: 14,
+                            color: AppColors.ash,
+                            semanticLabel: download.done
+                                ? 'Scaricato'
+                                : 'Download in corso',
+                          ),
+                          const SizedBox(width: 4),
+                        ],
+                        Flexible(
+                          child: Text(
+                            download != null && !download.done
+                                ? '${((download.progress ?? 0) * 100).round()}%'
+                                : video.completed
+                                    ? '${video.formattedDuration}, ascoltato'
+                                    : video.formattedDuration,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppType.caption,
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ],

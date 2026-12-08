@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../models/video.dart';
+import '../providers/download_provider.dart';
 import '../providers/library_provider.dart';
 import '../providers/player_provider.dart';
 import '../theme/app_colors.dart';
@@ -16,7 +17,7 @@ import '../widgets/screen_header.dart';
 import '../widgets/video_sheet.dart';
 import '../widgets/video_tile.dart';
 
-enum _Filter { all, favorites, unfinished }
+enum _Filter { all, favorites, unfinished, downloaded }
 
 class GalleryScreen extends ConsumerStatefulWidget {
   const GalleryScreen({super.key});
@@ -64,11 +65,15 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
         _Filter.unfinished => all
             .where((v) => !v.completed && v.progressPosition > 0)
             .toList(),
+        _Filter.downloaded => all
+            .where((v) => ref.read(downloadsProvider)[v.youtubeId]?.done ?? false)
+            .toList(),
       };
 
   @override
   Widget build(BuildContext context) {
     final libraryAsync = ref.watch(libraryProvider);
+    ref.watch(downloadsProvider);
 
     return libraryAsync.when(
       loading: () => const LoadingShimmerList(),
@@ -76,8 +81,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
         child: EmptyState(
           icon: Icons.cloud_off_rounded,
           title: 'Libreria non disponibile',
-          message:
-              'Non riusciamo a raggiungere il server. Controlla la connessione e riprova.',
+          message: 'Non riusciamo a leggere la libreria. Riprova.',
           action: SecondaryButton(
             label: 'Riprova',
             onPressed: () => ref.read(libraryProvider.notifier).refresh(),
@@ -145,9 +149,13 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(20, 32, 20, 0),
                     child: Text(
-                      _filter == _Filter.favorites
-                          ? 'Nessun preferito. Tocca il cuore nel player per salvarne uno.'
-                          : 'Niente da finire: hai ascoltato tutto fino in fondo.',
+                      switch (_filter) {
+                        _Filter.favorites =>
+                          'Nessun preferito. Tocca il cuore nel player per salvarne uno.',
+                        _Filter.downloaded =>
+                          'Nessun download. Dal menu ⋮ di un video scegli Scarica: poi lo ascolti anche senza rete.',
+                        _ => 'Niente da finire: hai ascoltato tutto fino in fondo.',
+                      },
                       style: AppType.secondary,
                     ),
                   ),
@@ -183,6 +191,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
         _Filter.all => 'Tutti',
         _Filter.favorites => 'Preferiti',
         _Filter.unfinished => 'Da finire',
+        _Filter.downloaded => 'Scaricati',
       };
 
   static String _summary(List<Video> videos) {

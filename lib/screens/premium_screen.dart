@@ -19,6 +19,7 @@ import '../theme/app_theme.dart';
 import '../theme/app_type.dart';
 import '../widgets/banner.dart';
 import '../widgets/buttons.dart';
+import '../widgets/google_sign_in_button.dart';
 import '../widgets/motion.dart';
 import '../widgets/now_playing_bars.dart';
 
@@ -114,6 +115,13 @@ class _PremiumScreenState extends ConsumerState<PremiumScreen> {
 
     if (_unlocked) {
       return _PlusUnlocked(onDone: () => context.pop());
+    }
+
+    // Plus belongs to an account (it follows the user to a new phone), so
+    // it starts with signing in. The deep link brings the user back here.
+    final userAsync = ref.watch(currentUserProvider);
+    if (user == null && !userAsync.isLoading) {
+      return const _SignInFirst();
     }
 
     // Features and plans arrive one after the other (staggering). The paywall
@@ -635,6 +643,50 @@ class _RenewalNoteState extends State<_RenewalNote> {
           TextSpan(text: 'Privacy', style: link, recognizer: _privacy),
           const TextSpan(text: '.'),
         ],
+      ),
+    );
+  }
+}
+
+/// The paywall without an account: sign in first.
+class _SignInFirst extends StatelessWidget {
+  const _SignInFirst();
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        leading: IconButton(
+          tooltip: 'Chiudi',
+          icon: const Icon(Icons.close_rounded),
+          onPressed: () => context.pop(),
+        ),
+      ),
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Spacer(),
+              const NowPlayingBars(playing: true, size: 40),
+              const SizedBox(height: 28),
+              Semantics(
+                header: true,
+                child: const Text('Accedi per\npassare a Plus',
+                    style: AppType.hero),
+              ),
+              const SizedBox(height: 16),
+              Text(
+                'Plus è legato al tuo account Google, così lo ritrovi anche su '
+                'un altro telefono. La libreria resta dov’è, su questo telefono.',
+                style: AppType.body.copyWith(color: AppColors.ash),
+              ),
+              const SizedBox(height: 32),
+              const GoogleSignInButton(),
+            ],
+          ),
+        ),
       ),
     );
   }

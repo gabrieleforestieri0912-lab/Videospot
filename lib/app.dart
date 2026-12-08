@@ -6,7 +6,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import 'providers/auth_provider.dart';
+import 'providers/onboarding_provider.dart';
 import 'router/app_router.dart';
 import 'services/share_intent_service.dart';
 import 'theme/app_colors.dart';
@@ -23,8 +23,8 @@ class _VideoSpotAppState extends ConsumerState<VideoSpotApp> {
   StreamSubscription<String>? _shareSub;
   late final GoRouter _router = ref.read(appRouterProvider);
 
-  /// A link shared from another app, waiting for the user to be signed in
-  /// and inside the app.
+  /// A link shared from another app, waiting for the router to be on a
+  /// screen.
   String? _sharedLink;
 
   @override
@@ -67,11 +67,16 @@ class _VideoSpotAppState extends ConsumerState<VideoSpotApp> {
   void _openSharedLink() {
     final link = _sharedLink;
     if (link == null || !mounted) return;
-    if (ref.read(currentUserProvider).valueOrNull == null) return;
     final router = _router;
     final config = router.routerDelegate.currentConfiguration;
-    // Not on a screen yet, or about to leave the welcome screen.
-    if (config.isEmpty || config.uri.path == '/welcome') return;
+    // Not on a screen yet.
+    if (config.isEmpty) return;
+    // Sharing a first video is as good as tapping "Inizia": the router then
+    // moves to the library, and its notification brings us back here.
+    if (config.uri.path == '/welcome') {
+      unawaited(finishOnboarding(ref));
+      return;
+    }
     _sharedLink = null;
     if (config.uri.path == '/import') {
       router.pushReplacement('/import', extra: link);
@@ -82,12 +87,6 @@ class _VideoSpotAppState extends ConsumerState<VideoSpotApp> {
 
   @override
   Widget build(BuildContext context) {
-    // At a cold start the link usually arrives while the session is still
-    // being restored, on a screen the router will not leave: try again once
-    // the user is known.
-    ref.listen(currentUserProvider, (_, next) {
-      if (next.valueOrNull != null) _scheduleShare();
-    });
     final router = ref.watch(appRouterProvider);
     return MaterialApp.router(
       title: 'Videospot',

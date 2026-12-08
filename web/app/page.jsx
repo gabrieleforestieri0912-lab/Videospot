@@ -76,8 +76,8 @@ const STEPS = [
     body: "Android ti chiede il permesso di installare app da questa fonte: accetta una volta e basta.",
   },
   {
-    title: "Accedi con Google",
-    body: "La libreria si lega al tuo account, senza password da creare. Da qui Videospot compare tra le app in Condividi.",
+    title: "Tocca Inizia",
+    body: "Nessun account da creare: la libreria resta sul tuo telefono. Da qui Videospot compare tra le app in Condividi.",
   },
 ];
 
@@ -101,15 +101,15 @@ const FAQ = [
   },
   {
     q: "Serve un account Google?",
-    a: "Sì. Libreria, playlist e punto di ascolto si salvano sul tuo account. Videospot legge solo nome, email e immagine del profilo.",
+    a: "No. Libreria, playlist, preferiti e punto di ascolto restano sul tuo telefono. Accedi con Google solo se vuoi Plus: l'abbonamento resta legato al tuo account.",
   },
   {
     q: "Da dove posso aggiungere i video?",
     a: "Da YouTube: video, Shorts e dirette. Il modo più veloce è toccare Condividi nell'app di YouTube e scegliere Videospot; puoi anche incollare il link. Con Plus aggiungi gli ultimi video di un intero canale. Instagram e TikTok per ora non sono supportati.",
   },
   {
-    q: "Videospot scarica i video sul telefono?",
-    a: "No. L'audio arriva in streaming e sul telefono non viene salvato nessun file.",
+    q: "Posso ascoltare senza connessione?",
+    a: "Sì. Dal menu di un video scegli Scarica: l'audio si salva nella memoria dell'app e lo ascolti anche offline. Senza download l'audio arriva in streaming.",
   },
   {
     q: "Quanto costa?",

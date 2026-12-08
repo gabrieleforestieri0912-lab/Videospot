@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../models/video.dart';
+import '../providers/download_provider.dart';
 import '../providers/library_provider.dart';
 import '../providers/playlist_provider.dart';
 import '../theme/app_colors.dart';
@@ -91,12 +92,12 @@ Future<void> showVideoActions(
                   .toggleFavorite(video.id)
                   .catchError((Object _) {
                 if (context.mounted) {
-                  showErrorToast(context,
-                      'Preferito non salvato. Controlla la connessione e riprova.');
+                  showErrorToast(context, 'Preferito non salvato. Riprova.');
                 }
               });
             },
           ),
+          _DownloadTile(video: video, sheetContext: ctx, context: context),
           ListTile(
             leading: const Icon(Icons.playlist_add_rounded),
             title: const Text('Aggiungi a una playlist'),
@@ -121,6 +122,74 @@ Future<void> showVideoActions(
       ),
     ),
   );
+}
+
+/// Download for listening offline, its progress, or removing it.
+class _DownloadTile extends ConsumerWidget {
+  const _DownloadTile({
+    required this.video,
+    required this.sheetContext,
+    required this.context,
+  });
+
+  final Video video;
+  final BuildContext sheetContext;
+
+  /// The screen under the sheet, which outlives it (for the toasts).
+  final BuildContext context;
+
+  @override
+  Widget build(BuildContext _, WidgetRef ref) {
+    final status = ref.watch(downloadsProvider)[video.youtubeId];
+    final downloads = ref.read(downloadsProvider.notifier);
+    if (status == null) {
+      return ListTile(
+        leading: const Icon(Icons.download_rounded),
+        title: const Text('Scarica per ascoltarlo offline'),
+        onTap: () {
+          Navigator.of(sheetContext).pop();
+          downloads.download(video.youtubeId).then((_) {
+            if (context.mounted) {
+              showToast(context, 'Scaricato: lo ascolti anche senza rete',
+                  icon: Icons.download_done_rounded);
+            }
+          }).catchError((Object _) {
+            if (context.mounted) {
+              showErrorToast(context,
+                  'Download non riuscito. Controlla la connessione e riprova.');
+            }
+          });
+        },
+      );
+    }
+    if (!status.done) {
+      final pct = ((status.progress ?? 0) * 100).round();
+      return ListTile(
+        leading: SizedBox(
+          width: 24,
+          height: 24,
+          child: CircularProgressIndicator(
+            value: status.progress == 0 ? null : status.progress,
+            strokeWidth: 2.5,
+          ),
+        ),
+        title: Text('Download in corso, $pct%'),
+        trailing: TextButton(
+          onPressed: () => downloads.cancel(video.youtubeId),
+          child: const Text('Annulla'),
+        ),
+      );
+    }
+    return ListTile(
+      leading: const Icon(Icons.download_done_rounded),
+      title: const Text('Rimuovi il download'),
+      subtitle: const Text('Il video resta in libreria'),
+      onTap: () {
+        Navigator.of(sheetContext).pop();
+        downloads.remove(video.youtubeId);
+      },
+    );
+  }
 }
 
 /// Lets the user drop [video] into one of their playlists.

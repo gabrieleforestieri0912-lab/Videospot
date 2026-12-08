@@ -13,6 +13,7 @@ import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../theme/app_type.dart';
 import '../widgets/buttons.dart';
+import '../widgets/google_sign_in_button.dart';
 import '../widgets/screen_header.dart';
 
 class AccountScreen extends ConsumerWidget {
@@ -36,7 +37,7 @@ class AccountScreen extends ConsumerWidget {
         ),
       ),
       data: (user) {
-        if (user == null) return const SizedBox.shrink();
+        if (user == null) return const _GuestAccount();
         return ListView(
           padding: const EdgeInsets.only(bottom: 32),
           children: [
@@ -93,9 +94,9 @@ class AccountScreen extends ConsumerWidget {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Uscire da Videospot?'),
+        title: const Text('Uscire dall’account?'),
         content: const Text(
-            'La libreria resta salvata: la ritrovi quando rientri.'),
+            'La libreria e i download restano su questo telefono. Plus torna attivo quando rientri.'),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
@@ -120,7 +121,7 @@ class AccountScreen extends ConsumerWidget {
       builder: (ctx) => AlertDialog(
         title: const Text('Eliminare l’account?'),
         content: Text(
-          'Cancelliamo per sempre libreria, playlist e preferiti. Non si può annullare.'
+          'Cancelliamo per sempre l’account e i dati salvati sul server. Non si può annullare. La libreria su questo telefono resta.'
           '${isPremium ? '\n\nL’abbonamento non si disdice da solo: disdicilo prima dallo store.' : ''}',
         ),
         actions: [
@@ -216,6 +217,63 @@ class AccountScreen extends ConsumerWidget {
   }
 }
 
+/// Account tab without an account: the app works fully without one, so it
+/// only explains what signing in is for (Plus) and offers it.
+class _GuestAccount extends StatelessWidget {
+  const _GuestAccount();
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: const EdgeInsets.only(bottom: 32),
+      children: [
+        const ScreenHeader(title: 'Account'),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('Nessun account, nessun problema',
+                  style: AppType.heading.copyWith(fontSize: 19)),
+              const SizedBox(height: 6),
+              const Text(
+                'Libreria, playlist e download restano su questo telefono. '
+                'Accedi solo se vuoi Videospot Plus: puoi farlo quando vuoi.',
+                style: AppType.secondary,
+              ),
+              const SizedBox(height: 16),
+              const GoogleSignInButton(),
+            ],
+          ),
+        ),
+        const SizedBox(height: 24),
+        const _PlanCard(user: null),
+        const _Group('Supporto'),
+        ListTile(
+          leading: const Icon(Icons.mail_outline_rounded),
+          title: const Text('Scrivi al supporto'),
+          subtitle: const Text(AppConfig.supportEmail),
+          onTap: () =>
+              launchUrl(Uri(scheme: 'mailto', path: AppConfig.supportEmail)),
+        ),
+        const _Group('Informazioni'),
+        ListTile(
+          leading: const Icon(Icons.description_outlined),
+          title: const Text('Termini di servizio'),
+          onTap: () => launchUrl(Uri.parse(AppConfig.termsUrl),
+              mode: LaunchMode.inAppBrowserView),
+        ),
+        ListTile(
+          leading: const Icon(Icons.shield_outlined),
+          title: const Text('Informativa privacy'),
+          onTap: () => launchUrl(Uri.parse(AppConfig.privacyUrl),
+              mode: LaunchMode.inAppBrowserView),
+        ),
+      ],
+    );
+  }
+}
+
 class _Profile extends StatelessWidget {
   const _Profile({required this.user});
   final AppUser user;
@@ -267,14 +325,17 @@ class _Profile extends StatelessWidget {
 
 class _PlanCard extends ConsumerWidget {
   const _PlanCard({required this.user});
-  final AppUser user;
+
+  /// Null without an account: Plus then starts with signing in.
+  final AppUser? user;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final isPlus = ref.watch(isPlusProvider);
-    final end = user.currentPeriodEnd;
+    final user = this.user;
+    final end = user?.currentPeriodEnd;
     final date = end != null ? DateFormat('d MMMM y', 'it').format(end) : null;
-    final detail = !isPlus
+    final detail = !isPlus || user == null
         ? 'Importa canali interi e sostieni lo sviluppo.'
         : user.billingIssue
             ? 'Problema col pagamento: controlla lo store.'
@@ -313,10 +374,12 @@ class _PlanCard extends ConsumerWidget {
                 const SizedBox(width: 12),
                 if (isPlus)
                   Icon(
-                    user.billingIssue
+                    user?.billingIssue ?? false
                         ? Icons.error_outline_rounded
                         : Icons.chevron_right_rounded,
-                    color: user.billingIssue ? AppColors.danger : AppColors.smoke,
+                    color: user?.billingIssue ?? false
+                        ? AppColors.danger
+                        : AppColors.smoke,
                   )
                 else
                   Container(

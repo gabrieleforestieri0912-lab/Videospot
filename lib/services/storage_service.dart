@@ -8,6 +8,18 @@ class LocalStorageService {
   static const _kLastSpeed = 'pref.last_speed';
   static const _kLastRepeat = 'pref.last_repeat';
   static const _kShuffle = 'pref.shuffle';
+  static const _kOnboarded = 'pref.onboarded';
+
+  /// Whether the welcome screen was already passed ("Inizia").
+  static Future<bool> onboarded() async {
+    final p = await _prefs;
+    return p.getBool(_kOnboarded) ?? false;
+  }
+
+  static Future<void> setOnboarded() async {
+    final p = await _prefs;
+    await p.setBool(_kOnboarded, true);
+  }
 
   static Future<double> lastSpeed() async {
     final p = await _prefs;

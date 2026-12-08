@@ -40,6 +40,7 @@ dependencies:
   # Networking & utilities
   http: ^1.2.2
   uuid: ^4.5.1
+  path_provider: ^2.1.4
   intl: ">=0.19.0 <0.21.0"
   url_launcher: ^6.3.2
 

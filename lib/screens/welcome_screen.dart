@@ -4,15 +4,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../config/app_config.dart';
-import '../providers/auth_provider.dart';
+import '../providers/onboarding_provider.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_type.dart';
-import '../widgets/banner.dart';
 import '../widgets/buttons.dart';
 import '../widgets/now_playing_bars.dart';
 
-/// First screen for signed-out users, and the only sign-in screen: the app
-/// signs in with Google, so "log in" and "create account" are the same tap.
+/// Shown once, at the first launch. No account needed: "Inizia" opens the
+/// library, which is saved on the phone. Signing in is only for Plus.
 class WelcomeScreen extends ConsumerStatefulWidget {
   const WelcomeScreen({super.key});
 
@@ -21,27 +20,6 @@ class WelcomeScreen extends ConsumerStatefulWidget {
 }
 
 class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
-  bool _loading = false;
-  String? _error;
-
-  Future<void> _signIn() async {
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
-    try {
-      // Opens Google in the browser; the deep link brings the session back
-      // and the router moves to the library on its own.
-      await ref.read(currentUserProvider.notifier).signInWithGoogle();
-    } catch (_) {
-      if (!mounted) return;
-      setState(() => _error =
-          'Non riusciamo ad aprire l’accesso con Google. Controlla la connessione e riprova.');
-    } finally {
-      if (mounted) setState(() => _loading = false);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -86,19 +64,13 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
                     ),
                     const SizedBox(height: 16),
                     Text(
-                      'Salva i video che ami e ascoltali in background, con i comandi sulla schermata di blocco e un timer per quando ti addormenti.',
+                      'Salva i video che ami e ascoltali in background, anche senza connessione. Nessun account: la libreria resta sul tuo telefono.',
                       style: AppType.body.copyWith(color: AppColors.ash),
                     ),
                     const SizedBox(height: 40),
-                    if (_error != null) ...[
-                      MessageBanner(message: _error!),
-                      const SizedBox(height: 16),
-                    ],
                     PaperButton(
-                      label: 'Continua con Google',
-                      loading: _loading,
-                      leading: const _GoogleMark(),
-                      onPressed: _signIn,
+                      label: 'Inizia',
+                      onPressed: () => finishOnboarding(ref),
                     ),
                     const SizedBox(height: 16),
                     const _LegalNote(),
@@ -108,33 +80,6 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
               ),
             ),
           ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Google's "G" drawn as a monochrome glyph: brand guidelines allow the
-/// single-colour mark on a light button.
-class _GoogleMark extends StatelessWidget {
-  const _GoogleMark();
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 22,
-      height: 22,
-      alignment: Alignment.center,
-      decoration: const BoxDecoration(
-        shape: BoxShape.circle,
-        color: AppColors.black,
-      ),
-      child: Text(
-        'G',
-        style: AppType.label.copyWith(
-          color: AppColors.paper,
-          fontSize: 13,
-          fontWeight: FontWeight.w700,
-          height: 1,
         ),
       ),
     );
