@@ -1,4 +1,5 @@
 import HeroPhone from "@/components/HeroPhone";
+import ListenSteps from "@/components/ListenSteps";
 import Phone from "@/components/Phone";
 import { APK } from "@/components/constants";
 
@@ -19,7 +20,7 @@ const SCREENS = [
     src: "/app/import.webp",
     alt: "La schermata Aggiungi un video con il campo per il link",
     title: "Aggiungi un video",
-    body: "Incolla il link da YouTube. Con Plus aggiungi in un tocco gli ultimi video di un canale.",
+    body: "Su YouTube tocca Condividi e scegli Videospot, oppure incolla il link. Con Plus aggiungi in un tocco gli ultimi video di un canale.",
   },
 ];
 
@@ -67,16 +68,16 @@ const FEATURES = [
 
 const STEPS = [
   {
-    title: "Scarica l'APK e installalo",
-    body: "Android ti chiede il permesso di installare app da questa fonte. Serve Android 8.0 o superiore.",
+    title: "Scarica l'APK",
+    body: "Aprilo dal telefono quando il download è finito. Serve Android 8.0 o superiore.",
+  },
+  {
+    title: "Consenti l'installazione",
+    body: "Android ti chiede il permesso di installare app da questa fonte: accetta una volta e basta.",
   },
   {
     title: "Accedi con Google",
-    body: "La libreria si lega al tuo account, senza password da creare.",
-  },
-  {
-    title: "Incolla un link e spegni lo schermo",
-    body: "Su YouTube tocca Condividi e poi Copia link. In Videospot premi play e blocca il telefono.",
+    body: "La libreria si lega al tuo account, senza password da creare. Da qui Videospot compare tra le app in Condividi.",
   },
 ];
 
@@ -104,7 +105,7 @@ const FAQ = [
   },
   {
     q: "Da dove posso aggiungere i video?",
-    a: "Da YouTube: un video alla volta con il piano gratuito, oppure gli ultimi video di un intero canale con Plus.",
+    a: "Da YouTube: video, Shorts e dirette. Il modo più veloce è toccare Condividi nell'app di YouTube e scegliere Videospot; puoi anche incollare il link. Con Plus aggiungi gli ultimi video di un intero canale. Instagram e TikTok per ora non sono supportati.",
   },
   {
     q: "Videospot scarica i video sul telefono?",
@@ -169,7 +170,13 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="section" id="app" aria-labelledby="app-title">
+      <ListenSteps />
+
+      <section
+        className="section section--line"
+        id="app"
+        aria-labelledby="app-title"
+      >
         <div className="wrap">
           <header className="section__head">
             <h2 id="app-title">Una libreria, un player, niente distrazioni.</h2>
@@ -223,7 +230,7 @@ export default function Home() {
       >
         <div className="wrap">
           <header className="section__head">
-            <h2 id="come-title">Dal download al primo video in due minuti.</h2>
+            <h2 id="come-title">Installala in due minuti.</h2>
           </header>
           <ol className="steps">
             {STEPS.map((s, i) => (

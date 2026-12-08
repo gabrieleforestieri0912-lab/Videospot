@@ -91,7 +91,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
               icon: Icons.graphic_eq_rounded,
               title: 'La libreria è vuota',
               message:
-                  'Incolla il link di un video YouTube: lo ascolti qui, anche a schermo spento.',
+                  'Su YouTube tocca Condividi e scegli Videospot: lo ascolti qui, anche a schermo spento.',
               action: PrimaryButton(
                 label: 'Aggiungi il primo video',
                 icon: Icons.add_rounded,

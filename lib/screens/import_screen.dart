@@ -12,7 +12,11 @@ import '../widgets/banner.dart';
 import '../widgets/buttons.dart';
 
 class ImportScreen extends ConsumerStatefulWidget {
-  const ImportScreen({super.key});
+  const ImportScreen({super.key, this.sharedLink});
+
+  /// A link shared from another app (YouTube > Condividi > Videospot): it is
+  /// filled in and added right away, so nothing has to be pasted.
+  final String? sharedLink;
 
   @override
   ConsumerState<ImportScreen> createState() => _ImportScreenState();
@@ -27,10 +31,35 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
   bool _limitReached = false;
 
   @override
+  void initState() {
+    super.initState();
+    final shared = widget.sharedLink;
+    if (shared == null) return;
+    _urlCtrl.text = shared;
+    _isChannel = _looksLikeChannel(shared);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      // A channel needs Plus: rather than jumping to the paywall, leave the
+      // link here with the switch on, so the user decides.
+      if (_isChannel && !ref.read(isPlusProvider)) {
+        _formKey.currentState?.validate();
+        return;
+      }
+      _submit();
+    });
+  }
+
+  @override
   void dispose() {
     _urlCtrl.dispose();
     super.dispose();
   }
+
+  static bool _looksLikeChannel(String text) =>
+      text.contains('/@') ||
+      text.contains('/channel/') ||
+      text.contains('/c/') ||
+      text.contains('/user/');
 
   Future<void> _paste() async {
     final data = await Clipboard.getData(Clipboard.kTextPlain);
@@ -38,9 +67,7 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
     if (text == null || text.isEmpty) return;
     setState(() {
       _urlCtrl.text = text;
-      _isChannel = text.contains('/@') ||
-          text.contains('/channel/') ||
-          text.contains('/c/');
+      _isChannel = _looksLikeChannel(text);
     });
     _formKey.currentState?.validate();
   }
@@ -135,7 +162,7 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
               ),
               const SizedBox(height: 8),
               Text(
-                'Incolla il link da YouTube: dall’app tocca Condividi, poi Copia link.',
+                'Su YouTube tocca Condividi e scegli Videospot: il video si aggiunge da solo. Oppure incolla qui il link.',
                 style: AppType.secondary.copyWith(fontSize: 15),
               ),
               const SizedBox(height: 28),

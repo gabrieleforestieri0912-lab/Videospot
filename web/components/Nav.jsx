@@ -2,6 +2,7 @@ import Link from "next/link";
 import { APK } from "./constants";
 
 const LINKS = [
+  { href: "/#ascolta", label: "Come funziona" },
   { href: "/#app", label: "L'app" },
   { href: "/#funzioni", label: "Funzioni" },
   { href: "/#plus", label: "Plus" },

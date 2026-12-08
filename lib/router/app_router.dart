@@ -93,7 +93,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           },
         ),
       ),
-      GoRoute(path: '/import', builder: (_, __) => const ImportScreen()),
+      GoRoute(
+        path: '/import',
+        builder: (_, state) => ImportScreen(
+          sharedLink: state.extra is String ? state.extra as String : null,
+        ),
+      ),
       GoRoute(
         path: '/premium',
         pageBuilder: (_, __) => const MaterialPage(
