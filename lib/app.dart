@@ -82,6 +82,12 @@ class _VideoSpotAppState extends ConsumerState<VideoSpotApp> {
 
   @override
   Widget build(BuildContext context) {
+    // At a cold start the link usually arrives while the session is still
+    // being restored, on a screen the router will not leave: try again once
+    // the user is known.
+    ref.listen(currentUserProvider, (_, next) {
+      if (next.valueOrNull != null) _scheduleShare();
+    });
     final router = ref.watch(appRouterProvider);
     return MaterialApp.router(
       title: 'Videospot',
