@@ -4,7 +4,7 @@ import { SUPPORT_EMAIL } from "@/components/constants";
 export const metadata = {
   title: "Informativa privacy",
   description:
-    "Quali dati usa Videospot, perché, con chi li condivide (Google, Supabase, RevenueCat, YouTube) e come cancellarli.",
+    "Quali dati usa Videospot, cosa resta sul telefono, con chi li condivide (Google, Supabase, RevenueCat, YouTube) e come cancellarli.",
 };
 
 function Ext({ href, children }) {
@@ -16,10 +16,11 @@ function Ext({ href, children }) {
 }
 
 const SUMMARY = [
-  "Usiamo solo i dati che servono a far funzionare l'app: account Google, libreria e, se ti abboni, lo stato di Plus.",
+  "Libreria, playlist, preferiti, punto di ascolto e download restano sul tuo telefono: non ci arrivano.",
+  "L'account Google serve solo per Plus: senza accesso non riceviamo nessun dato su di te.",
   "Non vendiamo i tuoi dati, non mostriamo pubblicità e non usiamo strumenti di analisi.",
   "Plus si paga con Google Play: non vediamo mai la tua carta né i tuoi dati di pagamento.",
-  "Puoi eliminare l'account e tutti i dati dall'app, nella schermata Account.",
+  "Se hai un account puoi eliminarlo, con i dati che teniamo sul server, dall'app nella schermata Account.",
 ];
 
 const SECTIONS = [
@@ -45,13 +46,18 @@ const SECTIONS = [
       <ul>
         <li>
           <strong>Account Google.</strong> Email, nome e, se c&apos;è,
-          l&apos;immagine del profilo. Li riceviamo solo quando accedi con
-          Google.
+          l&apos;immagine del profilo. Li riceviamo solo se accedi con Google,
+          cosa che serve soltanto per Plus: l&apos;app funziona anche senza
+          accesso.
         </li>
         <li>
-          <strong>Libreria e ascolto.</strong> I video che salvi (titolo,
-          canale, miniatura e link), playlist, preferiti, il punto in cui sei
-          arrivato, la velocità scelta e quando hai aggiunto ogni video.
+          <strong>Libreria e ascolto: restano sul tuo telefono.</strong> I
+          video che salvi (titolo, canale, miniatura e link), playlist,
+          preferiti, il punto in cui sei arrivato, la velocità scelta e
+          l&apos;audio che scarichi sono salvati nella memoria dell&apos;app sul
+          tuo dispositivo e non vengono inviati a noi. Se usavi Videospot con un
+          account prima che la libreria passasse sul telefono, la copia salvata
+          allora sul nostro server resta finché non elimini l&apos;account.
         </li>
         <li>
           <strong>Abbonamento Plus.</strong> Il piano, lo store, la scadenza,
@@ -73,11 +79,9 @@ const SECTIONS = [
       <>
         <ul>
           <li>
-            <strong>Per darti il servizio</strong> (art. 6.1.b GDPR): accesso,
-            sincronizzazione di libreria e punto di ascolto, riproduzione in
-            background, attivazione di Plus e limite di 10 video nuovi
-            all&apos;ora del piano gratuito, calcolato dalla data in cui aggiungi
-            i video.
+            <strong>Per darti il servizio</strong> (art. 6.1.b GDPR): accesso
+            con Google e attivazione di Plus. Il limite di 10 video nuovi
+            all&apos;ora del piano gratuito è calcolato sul tuo telefono.
           </li>
           <li>
             <strong>Per obblighi di legge</strong> (art. 6.1.c GDPR): ad
@@ -86,8 +90,7 @@ const SECTIONS = [
           </li>
           <li>
             <strong>Per legittimo interesse</strong> (art. 6.1.f GDPR): tenere
-            sicuro il servizio, impedire che il limite gratuito venga aggirato e
-            rispondere ai tuoi messaggi.
+            sicuro il servizio e rispondere ai tuoi messaggi.
           </li>
         </ul>
         <p>
@@ -116,8 +119,9 @@ const SECTIONS = [
             .
           </li>
           <li>
-            <strong>Supabase</strong>: ospita il database e il servizio di
-            accesso.
+            <strong>Supabase</strong>: ospita il servizio di accesso e il
+            database con account, stato di Plus e feedback (e la libreria
+            salvata dagli account creati prima che passasse sul telefono).
           </li>
           <li>
             <strong>RevenueCat</strong>: verifica gli acquisti fatti su Google
@@ -131,10 +135,11 @@ const SECTIONS = [
             .
           </li>
           <li>
-            <strong>YouTube</strong>: l&apos;audio arriva in streaming dai
-            server di YouTube al tuo telefono, che quindi vede l&apos;indirizzo
-            IP del dispositivo come in qualsiasi richiesta web. Videospot non
-            scarica né archivia i file dei video.
+            <strong>YouTube</strong>: titoli, miniature e audio arrivano dai
+            server di YouTube direttamente al tuo telefono, in streaming o come
+            download, quindi YouTube vede l&apos;indirizzo IP del dispositivo
+            come in qualsiasi richiesta web. L&apos;audio scaricato resta solo
+            sul tuo telefono: noi non lo riceviamo e non lo conserviamo.
           </li>
         </ul>
       </>
@@ -158,14 +163,19 @@ const SECTIONS = [
     body: (
       <ul>
         <li>
-          <strong>Finché hai l&apos;account.</strong> Account, libreria e dati
-          di Plus restano finché non elimini l&apos;account.
+          <strong>Sul telefono.</strong> Libreria, playlist e download restano
+          finché li togli dall&apos;app, ne cancelli i dati o la disinstalli.
+          Senza un backup del telefono, a quel punto non si possono recuperare.
+        </li>
+        <li>
+          <strong>Finché hai l&apos;account.</strong> Account e dati di Plus
+          restano sul server finché non elimini l&apos;account.
         </li>
         <li>
           <strong>Quando elimini l&apos;account.</strong> Da{" "}
-          <strong>Account &gt; Elimina account</strong> cancelliamo subito
-          profilo, libreria, playlist, preferiti, dati dell&apos;abbonamento e
-          storico degli eventi. I messaggi di feedback restano, scollegati dal
+          <strong>Account &gt; Elimina account</strong> cancelliamo subito dal
+          server profilo, dati dell&apos;abbonamento, storico degli eventi ed
+          eventuale libreria salvata prima. La libreria sul telefono resta. I messaggi di feedback restano, scollegati dal
           tuo account: se vuoi che li cancelliamo, scrivici.
         </li>
         <li>

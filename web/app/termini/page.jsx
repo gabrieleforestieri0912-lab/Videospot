@@ -4,7 +4,7 @@ import { SUPPORT_EMAIL } from "@/components/constants";
 export const metadata = {
   title: "Termini di servizio",
   description:
-    "Le regole per usare Videospot e Videospot Plus: account, piano gratuito, prezzi, rinnovo, disdetta, rimborsi e contenuti di YouTube.",
+    "Le regole per usare Videospot e Videospot Plus: uso senza account, download, piano gratuito, prezzi, rinnovo, disdetta, rimborsi e contenuti di YouTube.",
 };
 
 function Ext({ href, children }) {
@@ -18,7 +18,8 @@ function Ext({ href, children }) {
 const SUMMARY = [
   "Videospot è gratis. Plus è un abbonamento facoltativo che toglie il limite ai video nuovi.",
   "Plus si paga e si disdice su Google Play e si rinnova finché non lo disdici.",
-  "I video restano di YouTube: usa l'app per il tuo ascolto personale.",
+  "Non serve un account: lo chiede solo Plus. La libreria resta sul tuo telefono.",
+  "I video restano di YouTube: usa l'app, e i download, per il tuo ascolto personale.",
   "L'app è fatta da uno sviluppatore indipendente e viene fornita così com'è.",
 ];
 
@@ -46,15 +47,20 @@ const SECTIONS = [
     title: "Account",
     body: (
       <ul>
-        <li>Accedi solo con il tuo account Google.</li>
         <li>
-          Sei responsabile di quello che fai con il tuo account e di tenerne al
-          sicuro l&apos;accesso.
+          Per usare Videospot non serve un account: libreria, playlist,
+          preferiti e download restano sul tuo telefono. Se disinstalli
+          l&apos;app o ne cancelli i dati, si perdono.
+        </li>
+        <li>
+          Per Plus serve accedere con il tuo account Google. Sei responsabile
+          di quello che fai con il tuo account e di tenerne al sicuro
+          l&apos;accesso.
         </li>
         <li>
           Puoi eliminare l&apos;account quando vuoi da{" "}
-          <strong>Account &gt; Elimina account</strong>: libreria, playlist e
-          preferiti vengono cancellati per sempre.
+          <strong>Account &gt; Elimina account</strong>: i dati sul server
+          vengono cancellati per sempre, la libreria sul telefono resta.
         </li>
         <li>
           Eliminare l&apos;account o disinstallare l&apos;app{" "}
@@ -69,13 +75,14 @@ const SECTIONS = [
     body: (
       <ul>
         <li>
-          <strong>Gratis.</strong> Riproduzione in background, comandi sulla
-          schermata di blocco, playlist e preferiti. Puoi aggiungere fino a 10
-          video nuovi alla libreria in ogni ora.
+          <strong>Gratis, senza account.</strong> Riproduzione in background,
+          comandi sulla schermata di blocco, playlist, preferiti e download per
+          l&apos;ascolto offline. Puoi aggiungere fino a 10 video nuovi alla
+          libreria in ogni ora.
         </li>
         <li>
-          <strong>Plus.</strong> Aggiungi video senza limiti e importi in un
-          tocco gli ultimi video di un canale.
+          <strong>Plus, con account Google.</strong> Aggiungi video senza
+          limiti e importi in un tocco gli ultimi video di un canale.
         </li>
       </ul>
     ),
@@ -150,6 +157,10 @@ const SECTIONS = [
             automatico, o in modi che rallentino il servizio;
           </li>
           <li>
+            copiare, condividere o pubblicare l&apos;audio scaricato, o usarlo
+            fuori dall&apos;app;
+          </li>
+          <li>
             aggirare il limite del piano gratuito o i controlli
             dell&apos;abbonamento;
           </li>
@@ -167,7 +178,10 @@ const SECTIONS = [
     body: (
       <p>
         I video appartengono ai loro autori e restano su YouTube: Videospot non
-        li ospita, non li copia e non li archivia. Valgono i{" "}
+        li ospita e non li conserva sui propri server. Se scarichi l&apos;audio
+        di un video, il file resta solo nella memoria dell&apos;app sul tuo
+        telefono, per il tuo ascolto personale, e lo cancelli quando vuoi.
+        Valgono i{" "}
         <Ext href="https://www.youtube.com/t/terms">
           Termini di servizio di YouTube
         </Ext>{" "}
@@ -209,7 +223,8 @@ const SECTIONS = [
     body: (
       <p>
         Possiamo sospendere o chiudere un account che viola questi Termini. Tu
-        puoi smettere di usare l&apos;app e chiudere l&apos;account quando vuoi.
+        puoi smettere di usare l&apos;app e, se ne hai uno, chiudere
+        l&apos;account quando vuoi.
       </p>
     ),
   },
