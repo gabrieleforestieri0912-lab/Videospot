@@ -1,5 +1,5 @@
 import LegalPage from "@/components/LegalPage";
-import { PROFILE } from "@/components/constants";
+import { SUPPORT_EMAIL } from "@/components/constants";
 
 export const metadata = {
   title: "Termini di servizio",
@@ -241,9 +241,9 @@ const SECTIONS = [
     title: "Contatti",
     body: (
       <p>
-        Per domande su questi Termini scrivi dal profilo GitHub{" "}
-        <Ext href={PROFILE}>github.com/gabrieleforestieri0912-lab</Ext> oppure
-        dall&apos;app, con <strong>Account &gt; Invia un feedback</strong>.
+        Per domande su questi Termini, su Plus o sui rimborsi scrivi a{" "}
+        <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>, anche
+        dall&apos;app con <strong>Account &gt; Scrivi al supporto</strong>.
       </p>
     ),
   },

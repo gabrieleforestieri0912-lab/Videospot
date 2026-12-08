@@ -38,7 +38,7 @@ class AppConfig {
   static const String plusEntitlement = 'plus';
 
   static const String appName = 'Videospot';
-  static const String supportEmail = 'support@videospot.app';
+  static const String supportEmail = 'gabrieleforestieri0912@gmail.com';
 
   /// Public site: legal pages linked from sign-in and account.
   static const String siteUrl = 'https://videospot-app.vercel.app';

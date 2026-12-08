@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Brand } from "./Nav";
-import { REPO, PROFILE } from "./constants";
+import { REPO, SUPPORT_EMAIL } from "./constants";
 
 export default function Footer() {
   return (
@@ -30,9 +30,7 @@ export default function Footer() {
           <a href={`${REPO}/issues`} target="_blank" rel="noreferrer">
             Segnala un problema
           </a>
-          <a href={PROFILE} target="_blank" rel="noreferrer">
-            Contatti
-          </a>
+          <a href={`mailto:${SUPPORT_EMAIL}`}>Contatti</a>
         </nav>
       </div>
       <div className="wrap footer__legal">

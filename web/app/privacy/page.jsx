@@ -1,5 +1,5 @@
 import LegalPage from "@/components/LegalPage";
-import { PROFILE } from "@/components/constants";
+import { SUPPORT_EMAIL } from "@/components/constants";
 
 export const metadata = {
   title: "Informativa privacy",
@@ -31,9 +31,9 @@ const SECTIONS = [
         <p>
           Il titolare del trattamento è lo sviluppatore di Videospot, un&apos;app
           indipendente non affiliata a Google LLC o YouTube. Per qualsiasi
-          richiesta sui tuoi dati puoi scrivere dal profilo GitHub{" "}
-          <Ext href={PROFILE}>github.com/gabrieleforestieri0912-lab</Ext> oppure
-          dall&apos;app, con <strong>Account &gt; Invia un feedback</strong>.
+          richiesta sui tuoi dati scrivi a{" "}
+          <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>, anche
+          dall&apos;app con <strong>Account &gt; Scrivi al supporto</strong>.
         </p>
       </>
     ),

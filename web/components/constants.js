@@ -3,4 +3,4 @@ export const APK =
 
 export const REPO = "https://github.com/gabrieleforestieri0912-lab/Videospot";
 
-export const PROFILE = "https://github.com/gabrieleforestieri0912-lab";
+export const SUPPORT_EMAIL = "gabrieleforestieri0912@gmail.com";
