@@ -1,125 +1,264 @@
-import Link from "next/link";
+import LegalPage from "@/components/LegalPage";
 import { PROFILE } from "@/components/constants";
 
 export const metadata = {
-  title: "Termini di Servizio",
+  title: "Termini di servizio",
   description:
-    "Le condizioni d'uso di Videospot: account, uso accettabile, contenuti di terzi, costi del servizio e responsabilità.",
+    "Le regole per usare Videospot e Videospot Plus: account, piano gratuito, prezzi, rinnovo, disdetta, rimborsi e contenuti di YouTube.",
 };
+
+function Ext({ href, children }) {
+  return (
+    <a href={href} target="_blank" rel="noreferrer">
+      {children}
+    </a>
+  );
+}
+
+const SUMMARY = [
+  "Videospot è gratis. Plus è un abbonamento facoltativo che toglie il limite ai video nuovi.",
+  "Plus si paga e si disdice su Google Play e si rinnova finché non lo disdici.",
+  "I video restano di YouTube: usa l'app per il tuo ascolto personale.",
+  "L'app è fatta da uno sviluppatore indipendente e viene fornita così com'è.",
+];
+
+const SECTIONS = [
+  {
+    id: "servizio",
+    title: "Il servizio",
+    body: (
+      <>
+        <p>
+          Usando <strong>Videospot</strong> accetti questi Termini. Se non li
+          accetti, non usare l&apos;app.
+        </p>
+        <p>
+          Videospot ti permette di salvare video di YouTube e ascoltarne
+          l&apos;audio in background, con i comandi sulla schermata di blocco,
+          playlist e preferiti. È un&apos;app indipendente: non è affiliata,
+          approvata o sponsorizzata da Google LLC o YouTube.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: "account",
+    title: "Account",
+    body: (
+      <ul>
+        <li>Accedi solo con il tuo account Google.</li>
+        <li>
+          Sei responsabile di quello che fai con il tuo account e di tenerne al
+          sicuro l&apos;accesso.
+        </li>
+        <li>
+          Puoi eliminare l&apos;account quando vuoi da{" "}
+          <strong>Account &gt; Elimina account</strong>: libreria, playlist e
+          preferiti vengono cancellati per sempre.
+        </li>
+        <li>
+          Eliminare l&apos;account o disinstallare l&apos;app{" "}
+          <strong>non disdice Plus</strong>: disdicilo prima da Google Play.
+        </li>
+      </ul>
+    ),
+  },
+  {
+    id: "piani",
+    title: "Piano gratuito e Plus",
+    body: (
+      <ul>
+        <li>
+          <strong>Gratis.</strong> Riproduzione in background, comandi sulla
+          schermata di blocco, playlist e preferiti. Puoi aggiungere fino a 10
+          video nuovi alla libreria in ogni ora.
+        </li>
+        <li>
+          <strong>Plus.</strong> Aggiungi video senza limiti e importi in un
+          tocco gli ultimi video di un canale.
+        </li>
+      </ul>
+    ),
+  },
+  {
+    id: "pagamenti",
+    title: "Prezzi, pagamento e rinnovo",
+    body: (
+      <ul>
+        <li>
+          Plus costa <strong>4,99 € al mese</strong> o{" "}
+          <strong>39,99 € all&apos;anno</strong>. Il prezzo finale, tasse
+          incluse, è quello che Google Play ti mostra prima di confermare.
+        </li>
+        <li>
+          Paghi con il tuo account Google Play quando confermi
+          l&apos;acquisto. Plus si attiva subito.
+        </li>
+        <li>
+          L&apos;abbonamento si rinnova da solo alla fine di ogni mese o anno,
+          allo stesso prezzo, finché non lo disdici.
+        </li>
+        <li>
+          Se il prezzo cambia, Google Play ti avvisa prima del rinnovo e, dove
+          richiesto, ti chiede di accettarlo.
+        </li>
+        <li>
+          Se un rinnovo non va a buon fine, Google Play può concederti qualche
+          giorno per sistemare il pagamento. Dopo, Plus si disattiva e torni al
+          piano gratuito senza perdere la libreria.
+        </li>
+      </ul>
+    ),
+  },
+  {
+    id: "disdetta",
+    title: "Disdetta e rimborsi",
+    body: (
+      <>
+        <ul>
+          <li>
+            Disdici quando vuoi da Google Play, in{" "}
+            <strong>Pagamenti e abbonamenti &gt; Abbonamenti</strong>. Plus resta
+            attivo fino alla fine del periodo già pagato e poi non si rinnova.
+          </li>
+          <li>
+            I rimborsi passano da Google Play e seguono le sue{" "}
+            <Ext href="https://support.google.com/googleplay/answer/2479637">
+              norme sui rimborsi
+            </Ext>
+            .
+          </li>
+        </ul>
+        <p>
+          Restano fermi i diritti che la legge riconosce ai consumatori,
+          compreso il diritto di recesso dove si applica. Per esercitarli
+          scrivici o rivolgiti a Google Play.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: "uso",
+    title: "Uso consentito",
+    body: (
+      <>
+        <p>Usa Videospot per il tuo ascolto personale. Non puoi:</p>
+        <ul>
+          <li>violare la legge o i diritti di altre persone;</li>
+          <li>
+            usare l&apos;app per scaricare o raccogliere contenuti in modo
+            automatico, o in modi che rallentino il servizio;
+          </li>
+          <li>
+            aggirare il limite del piano gratuito o i controlli
+            dell&apos;abbonamento;
+          </li>
+          <li>
+            decompilare, modificare o ridistribuire l&apos;app senza
+            autorizzazione.
+          </li>
+        </ul>
+      </>
+    ),
+  },
+  {
+    id: "youtube",
+    title: "Contenuti di YouTube",
+    body: (
+      <p>
+        I video appartengono ai loro autori e restano su YouTube: Videospot non
+        li ospita, non li copia e non li archivia. Valgono i{" "}
+        <Ext href="https://www.youtube.com/t/terms">
+          Termini di servizio di YouTube
+        </Ext>{" "}
+        e le sue regole sul copyright, che sei tenuto a rispettare.
+      </p>
+    ),
+  },
+  {
+    id: "disponibilita",
+    title: "Disponibilità del servizio",
+    body: (
+      <p>
+        Videospot dipende da servizi di terzi come YouTube, Google, Supabase e
+        RevenueCat. Se cambiano, alcune funzioni possono smettere di funzionare
+        per un periodo. Facciamo il possibile per ripristinarle, ma non
+        garantiamo che il servizio sia sempre disponibile. Se smettessimo di
+        offrire Plus, lo comunicheremo in anticipo e gli abbonamenti non si
+        rinnoveranno più.
+      </p>
+    ),
+  },
+  {
+    id: "responsabilita",
+    title: "Responsabilità",
+    body: (
+      <p>
+        L&apos;app è fornita così com&apos;è, senza garanzie oltre a quelle
+        previste dalla legge. Nei limiti consentiti, non rispondiamo di danni
+        indiretti, di dati persi per guasti del dispositivo, di interruzioni dei
+        servizi di terzi o di un uso improprio dell&apos;app. Restano salvi i
+        diritti che la legge riconosce ai consumatori e che non si possono
+        escludere.
+      </p>
+    ),
+  },
+  {
+    id: "sospensione",
+    title: "Sospensione e chiusura",
+    body: (
+      <p>
+        Possiamo sospendere o chiudere un account che viola questi Termini. Tu
+        puoi smettere di usare l&apos;app e chiudere l&apos;account quando vuoi.
+      </p>
+    ),
+  },
+  {
+    id: "legge",
+    title: "Legge applicabile",
+    body: (
+      <p>
+        Questi Termini sono regolati dalla legge italiana. Se sei un
+        consumatore, restano valide le tutele che non si possono escludere del
+        Paese in cui vivi, e per le controversie è competente il giudice del
+        luogo in cui risiedi.
+      </p>
+    ),
+  },
+  {
+    id: "modifiche",
+    title: "Modifiche ai Termini",
+    body: (
+      <p>
+        Se aggiorniamo questi Termini cambiamo la data in cima alla pagina. Le
+        modifiche che riguardano Plus valgono dal rinnovo successivo alla loro
+        pubblicazione, così hai sempre il tempo di disdire.
+      </p>
+    ),
+  },
+  {
+    id: "contatti",
+    title: "Contatti",
+    body: (
+      <p>
+        Per domande su questi Termini scrivi dal profilo GitHub{" "}
+        <Ext href={PROFILE}>github.com/gabrieleforestieri0912-lab</Ext> oppure
+        dall&apos;app, con <strong>Account &gt; Invia un feedback</strong>.
+      </p>
+    ),
+  },
+];
 
 export default function Termini() {
   return (
-    <main id="contenuto">
-      <article className="wrap legal-page">
-        <Link className="back" href="/">
-          ← Torna alla home
-        </Link>
-        <h1>Termini di Servizio</h1>
-        <p className="updated">Ultimo aggiornamento: 4 dicembre 2026</p>
-
-        <p>
-          Accedendo o utilizzando l&apos;app <strong>Videospot</strong>{" "}
-          (&quot;l&apos;app&quot;) accetti i presenti Termini di Servizio. Se non
-          li accetti, non utilizzare l&apos;app.
-        </p>
-
-        <h2>1. Descrizione del servizio</h2>
-        <p>
-          Videospot è un&apos;app mobile che consente di riprodurre contenuti
-          audio e video di YouTube in background con controlli su schermata di
-          blocco, organizzandoli in libreria e playlist. Videospot è un&apos;app
-          indipendente e non è affiliata, approvata o sponsorizzata da Google LLC
-          o YouTube.
-        </p>
-
-        <h2>2. Account</h2>
-        <ul>
-          <li>L&apos;accesso avviene esclusivamente tramite il tuo account Google.</li>
-          <li>
-            Sei responsabile di ogni attività svolta con il tuo account e di
-            mantenere riservate le tue credenziali.
-          </li>
-          <li>
-            Puoi eliminare il tuo account in qualsiasi momento contattando lo
-            sviluppatore; la cancellazione comporta la rimozione dei tuoi dati
-            personali.
-          </li>
-        </ul>
-
-        <h2>3. Uso accettabile</h2>
-        <p>
-          Ti impegni a utilizzare l&apos;app esclusivamente per uso personale e
-          non a:
-        </p>
-        <ul>
-          <li>violare le leggi applicabili o i diritti di terzi;</li>
-          <li>
-            utilizzare l&apos;app per attività automatiche, di estrazione massiva
-            (scraping) o che interferiscano con il servizio;
-          </li>
-          <li>decompilare, modificare o distribuire l&apos;app senza autorizzazione.</li>
-        </ul>
-
-        <h2>4. Contenuti di terzi</h2>
-        <p>
-          I contenuti riprodotti provengono da YouTube e sono soggetti ai{" "}
-          <a
-            href="https://www.youtube.com/t/terms"
-            target="_blank"
-            rel="noreferrer"
-          >
-            Termini di Servizio di YouTube
-          </a>{" "}
-          e alle sue norme sul copyright. Videospot non ospita, copia né archivia
-          tali contenuti. Sei responsabile del rispetto dei termini delle
-          piattaforme sorgente.
-        </p>
-
-        <h2>5. Costi del servizio</h2>
-        <p>
-          Videospot è gratuita. Eventuali funzioni a pagamento future, se
-          introdotte, saranno indicate chiaramente nell&apos;app prima
-          dell&apos;acquisto.
-        </p>
-
-        <h2>6. Responsabilità</h2>
-        <p>
-          L&apos;app è fornita &quot;così com&apos;è&quot;, senza garanzie
-          esplicite o implicite. Nella misura massima consentita dalla legge, non
-          siamo responsabili per danni indiretti, perdita di dati derivante da
-          guasti del dispositivo, da interruzioni dei servizi di terzi (Google,
-          Supabase, YouTube) o da uso improprio dell&apos;app.
-        </p>
-
-        <h2>7. Sospensione e risoluzione</h2>
-        <p>
-          Ci riserviamo il diritto di sospendere o terminare l&apos;accesso in
-          caso di violazione dei presenti Termini. Puoi cessare l&apos;utilizzo
-          dell&apos;app e chiudere il tuo account in qualsiasi momento.
-        </p>
-
-        <h2>8. Modifiche ai Termini</h2>
-        <p>
-          Potremo aggiornare questi Termini; la data dell&apos;ultimo
-          aggiornamento è sempre indicata in alto. Il proseguimento
-          dell&apos;utilizzo dell&apos;app dopo la pubblicazione implica
-          l&apos;accettazione dei Termini aggiornati.
-        </p>
-
-        <h2>9. Contatto</h2>
-        <p>
-          Per domande sui Termini:{" "}
-          <a href={PROFILE} target="_blank" rel="noreferrer">
-            github.com/gabrieleforestieri0912-lab
-          </a>
-          .
-        </p>
-
-        <p>
-          <Link href="/">← Torna alla home</Link> ·{" "}
-          <Link href="/privacy/">Privacy Policy</Link>
-        </p>
-      </article>
-    </main>
+    <LegalPage
+      doc="termini"
+      title="Termini di servizio"
+      lead="Le regole per usare Videospot e Videospot Plus, scritte in modo che si capiscano."
+      updated="8 dicembre 2026"
+      updatedISO="2026-12-08"
+      summary={SUMMARY}
+      sections={SECTIONS}
+    />
   );
 }
