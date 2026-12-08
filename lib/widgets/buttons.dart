@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
+import '../theme/app_motion.dart';
 import '../theme/app_theme.dart';
 import '../theme/app_type.dart';
+import 'motion.dart';
 
 enum _Kind { primary, secondary, quiet }
 
@@ -148,23 +150,30 @@ class _AppButton extends StatelessWidget {
       button: true,
       enabled: !disabled,
       child: AnimatedOpacity(
-        duration: const Duration(milliseconds: 150),
+        duration: AppMotion.of(context, AppMotion.instant),
         opacity: disabled && !loading ? 0.4 : 1,
-        child: SizedBox(
-          width: double.infinity,
-          height: 54,
-          child: Material(
-            color: bg,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-              side: border ?? BorderSide.none,
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              onTap: disabled ? null : onPressed,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: content,
+        child: Pressable(
+          enabled: !disabled,
+          pressedScale: 0.97,
+          child: SizedBox(
+            width: double.infinity,
+            height: 54,
+            child: Material(
+              color: bg,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+                side: border ?? BorderSide.none,
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: disabled ? null : onPressed,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  child: AnimatedSwitcher(
+                    duration: AppMotion.of(context, AppMotion.quick),
+                    child: KeyedSubtree(key: ValueKey(loading), child: content),
+                  ),
+                ),
               ),
             ),
           ),

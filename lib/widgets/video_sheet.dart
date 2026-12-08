@@ -86,7 +86,15 @@ Future<void> showVideoActions(
                 : 'Aggiungi ai preferiti'),
             onTap: () {
               Navigator.of(ctx).pop();
-              ref.read(libraryProvider.notifier).toggleFavorite(video.id);
+              ref
+                  .read(libraryProvider.notifier)
+                  .toggleFavorite(video.id)
+                  .catchError((Object _) {
+                if (context.mounted) {
+                  showErrorToast(context,
+                      'Preferito non salvato. Controlla la connessione e riprova.');
+                }
+              });
             },
           ),
           ListTile(

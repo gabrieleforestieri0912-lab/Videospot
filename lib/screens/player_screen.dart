@@ -10,10 +10,12 @@ import '../providers/library_provider.dart';
 import '../providers/player_provider.dart';
 import '../services/youtube_audio_handler.dart';
 import '../theme/app_colors.dart';
+import '../theme/app_motion.dart';
 import '../theme/app_theme.dart';
 import '../theme/app_type.dart';
 import '../widgets/artwork.dart';
 import '../widgets/buttons.dart';
+import '../widgets/motion.dart';
 import '../widgets/video_sheet.dart';
 
 const _speedOptions = [0.75, 1.0, 1.25, 1.5, 1.75, 2.0];
@@ -55,93 +57,99 @@ class PlayerScreen extends ConsumerWidget {
     final ctrl = ref.read(playerControllerProvider.notifier);
     final st = ref.watch(playerControllerProvider);
 
-    return Scaffold(
-      backgroundColor: AppColors.black,
-      body: Stack(
-        fit: StackFit.expand,
-        children: [
-          _ArtworkBackdrop(url: video.thumbnailUrl),
-          SafeArea(
-            child: LayoutBuilder(
-              builder: (context, box) => SingleChildScrollView(
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(minHeight: box.maxHeight),
-                  child: IntrinsicHeight(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        _TopBar(
-                          onClose: () => _close(context),
-                          onMore: () => showVideoActions(
-                            context,
-                            ref,
-                            video,
-                            onRemoved: () {
-                              ctrl.skipToNext();
-                              _close(context);
-                            },
+    return DragToClose(
+      onClose: () => _close(context),
+      child: Scaffold(
+        backgroundColor: AppColors.black,
+        body: Stack(
+          fit: StackFit.expand,
+          children: [
+            _ArtworkBackdrop(url: video.thumbnailUrl),
+            SafeArea(
+              child: LayoutBuilder(
+                builder: (context, box) => SingleChildScrollView(
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(minHeight: box.maxHeight),
+                    child: IntrinsicHeight(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          DragToCloseHandle(
+                            child: _TopBar(
+                              onClose: () => _close(context),
+                              onMore: () => showVideoActions(
+                                context,
+                                ref,
+                                video,
+                                onRemoved: () {
+                                  ctrl.skipToNext();
+                                  _close(context);
+                                },
+                              ),
+                            ),
                           ),
-                        ),
-                        const Spacer(),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 20),
-                          child: AspectRatio(
-                            aspectRatio: 16 / 9,
-                            child: AnimatedSwitcher(
-                              duration: const Duration(milliseconds: 300),
-                              child: KeyedSubtree(
-                                key: ValueKey(video.id),
-                                child: Artwork(
-                                  url: video.thumbnailUrl,
-                                  radius: AppTheme.radiusLg - 6,
-                                  iconSize: 56,
+                          Expanded(
+                            child: DragToCloseHandle(
+                              child: Center(
+                                child: Padding(
+                                  padding:
+                                      const EdgeInsets.symmetric(horizontal: 20),
+                                  child: _PlayerArtwork(
+                                    video: video,
+                                    playing: playing,
+                                  ),
                                 ),
                               ),
                             ),
                           ),
-                        ),
-                        const Spacer(),
-                        _TitleRow(
-                          video: video,
-                          onFavorite: () => ref
-                              .read(libraryProvider.notifier)
-                              .toggleFavorite(video.id),
-                        ),
-                        const SizedBox(height: 20),
-                        _ProgressSlider(
-                          position: position,
-                          duration: duration,
-                          onSeek: ctrl.seek,
-                        ),
-                        const SizedBox(height: 8),
-                        _Controls(
-                          playing: playing,
-                          repeat: st.repeat,
-                          shuffle: st.shuffle,
-                          onPlayPause: ctrl.togglePlayPause,
-                          onNext: ctrl.skipToNext,
-                          onPrevious: ctrl.skipToPrevious,
-                          onRepeat: ctrl.cycleRepeat,
-                          onShuffle: ctrl.toggleShuffle,
-                        ),
-                        const SizedBox(height: 20),
-                        _BottomActions(
-                          speed: st.speed,
-                          sleepingIn: st.sleepingIn,
-                          onSpeed: () => _openSpeed(context, ref),
-                          onSleep: () => _openSleepTimer(context, ref),
-                          onPlaylist: () =>
-                              showPlaylistPicker(context, ref, video),
-                        ),
-                        const SizedBox(height: 16),
-                      ],
+                          _TitleRow(
+                            video: video,
+                            onFavorite: () => ref
+                                .read(libraryProvider.notifier)
+                                .toggleFavorite(video.id)
+                                .catchError((Object _) {
+                              if (context.mounted) {
+                                showErrorToast(context,
+                                    'Preferito non salvato. Controlla la connessione e riprova.');
+                              }
+                            }),
+                          ),
+                          const SizedBox(height: 20),
+                          _ProgressSlider(
+                            position: position,
+                            duration: duration,
+                            onSeek: ctrl.seek,
+                          ),
+                          const SizedBox(height: 8),
+                          _Controls(
+                            playing: playing,
+                            repeat: st.repeat,
+                            shuffle: st.shuffle,
+                            onPlayPause: ctrl.togglePlayPause,
+                            onNext: ctrl.skipToNext,
+                            onPrevious: ctrl.skipToPrevious,
+                            onRepeat: ctrl.cycleRepeat,
+                            onShuffle: ctrl.toggleShuffle,
+                          ),
+                          const SizedBox(height: 20),
+                          _BottomActions(
+                            speed: st.speed,
+                            sleepingIn: st.sleepingIn,
+                            onSpeed: () => _openSpeed(context, ref),
+                            onSleep: () => _openSleepTimer(context, ref),
+                            onPlaylist: () =>
+                                showPlaylistPicker(context, ref, video),
+                          ),
+                          const SizedBox(height: 16),
+                        ],
+                      ),
                     ),
                   ),
                 ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -228,6 +236,65 @@ String _fmt(Duration d) {
   return h > 0 ? '$h:${m.toString().padLeft(2, '0')}:$s' : '$m:$s';
 }
 
+/// The artwork in the middle of the player.
+///
+/// - Origin awareness: a [Hero] shared with the mini player, so opening the
+///   player grows the thumbnail you tapped, along an arc.
+/// - Secondary action: the artwork leans forward while audio plays and
+///   steps back on pause, so the play button's effect is visible at a glance.
+/// - Solid drawing: its shadow grows and softens with it, like an object
+///   coming closer to the light.
+class _PlayerArtwork extends StatelessWidget {
+  const _PlayerArtwork({required this.video, required this.playing});
+  final Video video;
+  final bool playing;
+
+  @override
+  Widget build(BuildContext context) {
+    const radius = AppTheme.radiusLg - 6;
+    final duration = AppMotion.of(context, AppMotion.standard);
+    return AnimatedScale(
+      scale: playing ? 1 : 0.88,
+      duration: duration,
+      curve: playing ? AppMotion.settle : AppMotion.move,
+      child: AspectRatio(
+        aspectRatio: 16 / 9,
+        child: AnimatedContainer(
+          duration: duration,
+          curve: AppMotion.move,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(radius),
+            boxShadow: [
+              BoxShadow(
+                color: AppColors.black.withValues(alpha: playing ? 0.55 : 0.3),
+                blurRadius: playing ? 40 : 14,
+                offset: Offset(0, playing ? 18 : 6),
+              ),
+            ],
+          ),
+          child: Hero(
+            tag: artworkHeroTag(video.id),
+            createRectTween: arcRectTween,
+            child: AnimatedSwitcher(
+              duration: duration,
+              switchInCurve: AppMotion.enter,
+              switchOutCurve: AppMotion.exit,
+              child: KeyedSubtree(
+                key: ValueKey(video.id),
+                child: Artwork(
+                  url: video.thumbnailUrl,
+                  radius: radius,
+                  iconSize: 56,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// The artwork, blown up and blurred, under a dark scrim.
 class _ArtworkBackdrop extends StatelessWidget {
   const _ArtworkBackdrop({required this.url});
@@ -236,7 +303,9 @@ class _ArtworkBackdrop extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AnimatedSwitcher(
-      duration: const Duration(milliseconds: 600),
+      duration: AppMotion.of(context, AppMotion.expressive),
+      switchInCurve: AppMotion.enter,
+      switchOutCurve: AppMotion.exit,
       child: Stack(
         key: ValueKey(url),
         fit: StackFit.expand,
@@ -335,23 +404,9 @@ class _TitleRow extends StatelessWidget {
               ],
             ),
           ),
-          IconButton(
-            tooltip: video.isFavorite
-                ? 'Togli dai preferiti'
-                : 'Aggiungi ai preferiti',
+          FavoriteButton(
+            isFavorite: video.isFavorite,
             onPressed: onFavorite,
-            icon: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 200),
-              transitionBuilder: (c, a) => ScaleTransition(scale: a, child: c),
-              child: Icon(
-                video.isFavorite
-                    ? Icons.favorite_rounded
-                    : Icons.favorite_border_rounded,
-                key: ValueKey(video.isFavorite),
-                color: video.isFavorite ? AppColors.lilac : AppColors.paper,
-                size: 26,
-              ),
-            ),
           ),
         ],
       ),
@@ -463,7 +518,7 @@ class _Controls extends StatelessWidget {
                   color: on ? AppColors.paper : AppColors.paper.withValues(alpha: 0.45)),
               const SizedBox(height: 3),
               AnimatedOpacity(
-                duration: const Duration(milliseconds: 150),
+                duration: AppMotion.of(context, AppMotion.instant),
                 opacity: on ? 1 : 0,
                 child: Container(
                   width: 4,
@@ -489,44 +544,60 @@ class _Controls extends StatelessWidget {
             tooltip: shuffle ? 'Riproduzione casuale attiva' : 'Riproduzione casuale',
             onTap: onShuffle,
           ),
-          IconButton(
-            tooltip: 'Precedente',
-            onPressed: onPrevious,
-            iconSize: 38,
-            icon: const Icon(Icons.skip_previous_rounded),
+          Pressable(
+            pressedScale: 0.86,
+            child: IconButton(
+              tooltip: 'Precedente',
+              onPressed: onPrevious,
+              iconSize: 38,
+              icon: const Icon(Icons.skip_previous_rounded),
+            ),
           ),
           Semantics(
             button: true,
             label: playing ? 'Pausa' : 'Riproduci',
             excludeSemantics: true,
-            child: Material(
-              color: AppColors.paper,
-              shape: const CircleBorder(),
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                onTap: onPlayPause,
-                child: SizedBox.square(
-                  dimension: 76,
-                  child: AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 160),
-                    transitionBuilder: (c, a) =>
-                        ScaleTransition(scale: a, child: c),
-                    child: Icon(
-                      playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
-                      key: ValueKey(playing),
-                      color: AppColors.black,
-                      size: 42,
+            child: Pressable(
+              pressedScale: 0.9,
+              haptic: true,
+              child: Material(
+                color: AppColors.paper,
+                shape: const CircleBorder(),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: onPlayPause,
+                  child: SizedBox.square(
+                    dimension: 76,
+                    child: AnimatedSwitcher(
+                      duration: AppMotion.of(context, AppMotion.quick),
+                      switchInCurve: AppMotion.settle,
+                      switchOutCurve: AppMotion.exit,
+                      transitionBuilder: (c, a) => ScaleTransition(
+                        scale: a,
+                        child: FadeTransition(opacity: a, child: c),
+                      ),
+                      child: Icon(
+                        playing
+                            ? Icons.pause_rounded
+                            : Icons.play_arrow_rounded,
+                        key: ValueKey(playing),
+                        color: AppColors.black,
+                        size: 42,
+                      ),
                     ),
                   ),
                 ),
               ),
             ),
           ),
-          IconButton(
-            tooltip: 'Successivo',
-            onPressed: onNext,
-            iconSize: 38,
-            icon: const Icon(Icons.skip_next_rounded),
+          Pressable(
+            pressedScale: 0.86,
+            child: IconButton(
+              tooltip: 'Successivo',
+              onPressed: onNext,
+              iconSize: 38,
+              icon: const Icon(Icons.skip_next_rounded),
+            ),
           ),
           toggle(
             icon: repeat == PlayerRepeatMode.one
@@ -571,22 +642,33 @@ class _BottomActions extends StatelessWidget {
     }) =>
         Tooltip(
           message: tooltip,
-          child: Material(
-            color: active
-                ? AppColors.paper.withValues(alpha: 0.16)
-                : AppColors.paper.withValues(alpha: 0.07),
-            shape: const StadiumBorder(),
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              onTap: onTap,
-              child: Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                child: DefaultTextStyle(
-                  style: AppType.label.copyWith(fontSize: 13.5),
-                  child: IconTheme(
-                    data: const IconThemeData(size: 18, color: AppColors.paper),
-                    child: child,
+          child: Pressable(
+            child: Material(
+              color: active
+                  ? AppColors.paper.withValues(alpha: 0.16)
+                  : AppColors.paper.withValues(alpha: 0.07),
+              shape: const StadiumBorder(),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: onTap,
+                // Fitts's law: at least 48 x 64, easy to hit with a thumb
+                // without looking.
+                child: ConstrainedBox(
+                  constraints:
+                      const BoxConstraints(minHeight: 48, minWidth: 64),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 18),
+                    child: Center(
+                      widthFactor: 1,
+                      child: DefaultTextStyle(
+                        style: AppType.label.copyWith(fontSize: 13.5),
+                        child: IconTheme(
+                          data: const IconThemeData(
+                              size: 18, color: AppColors.paper),
+                          child: child,
+                        ),
+                      ),
+                    ),
                   ),
                 ),
               ),

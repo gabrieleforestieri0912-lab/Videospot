@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../theme/app_colors.dart';
+import '../theme/app_motion.dart';
 import '../theme/app_type.dart';
 import '../widgets/mini_player.dart';
 
@@ -79,6 +80,9 @@ class _TabButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = selected ? AppColors.paper : AppColors.smoke;
+    // Switching tabs happens all the time: no slide, no bounce, just a
+    // quick colour change (frequency of use).
+    final duration = AppMotion.of(context, AppMotion.instant);
     return Semantics(
       selected: selected,
       button: true,
@@ -92,14 +96,19 @@ class _TabButton extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(tab.icon, color: color, size: 24),
+              TweenAnimationBuilder<Color?>(
+                tween: ColorTween(end: color),
+                duration: duration,
+                builder: (_, c, __) => Icon(tab.icon, color: c, size: 24),
+              ),
               const SizedBox(height: 3),
-              Text(
-                tab.label,
+              AnimatedDefaultTextStyle(
+                duration: duration,
                 style: AppType.caption.copyWith(
                   color: color,
                   fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
                 ),
+                child: Text(tab.label),
               ),
             ],
           ),

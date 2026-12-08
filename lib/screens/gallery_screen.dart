@@ -8,8 +8,10 @@ import '../models/video.dart';
 import '../providers/library_provider.dart';
 import '../providers/player_provider.dart';
 import '../theme/app_colors.dart';
+import '../theme/app_motion.dart';
 import '../theme/app_type.dart';
 import '../widgets/buttons.dart';
+import '../widgets/motion.dart';
 import '../widgets/screen_header.dart';
 import '../widgets/video_sheet.dart';
 import '../widgets/video_tile.dart';
@@ -25,6 +27,23 @@ class GalleryScreen extends ConsumerStatefulWidget {
 
 class _GalleryScreenState extends ConsumerState<GalleryScreen> {
   _Filter _filter = _Filter.all;
+
+  /// The list staggers in once, the first time it shows. After that (rows
+  /// built by scrolling, filter changes, refreshes) items appear at once:
+  /// the library is opened many times a day and should never make you wait.
+  bool _entered = false;
+  bool _entering = false;
+
+  void _markEntered() {
+    if (_entering) return;
+    _entering = true;
+    Future.delayed(
+      AppMotion.standard + AppMotion.stagger * AppMotion.staggerMax,
+      () {
+        if (mounted) setState(() => _entered = true);
+      },
+    );
+  }
 
   void _play(Video video, List<Video> queue) {
     // Start loading in the background and open the player immediately:
@@ -82,6 +101,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
           );
         }
         final shown = _apply(videos);
+        _markEntered();
         return RefreshIndicator(
           color: AppColors.paper,
           backgroundColor: AppColors.graphite,
@@ -139,11 +159,15 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
                     itemCount: shown.length,
                     itemBuilder: (context, i) {
                       final v = shown[i];
-                      return VideoTile(
-                        video: v,
-                        onTap: () => _play(v, shown),
-                        onMore: () => showVideoActions(context, ref, v),
-                        onLongPress: () => showVideoActions(context, ref, v),
+                      return StaggeredEntrance(
+                        index: i,
+                        animate: !_entered,
+                        child: VideoTile(
+                          video: v,
+                          onTap: () => _play(v, shown),
+                          onMore: () => showVideoActions(context, ref, v),
+                          onLongPress: () => showVideoActions(context, ref, v),
+                        ),
                       );
                     },
                   ),

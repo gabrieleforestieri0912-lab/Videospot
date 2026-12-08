@@ -140,12 +140,30 @@ class LibraryController extends AsyncNotifier<List<Video>> {
     if (next.length != cachedIds.length) await _saveCacheIds(next);
   }
 
+  /// Flips the heart at once and saves in the background, so the tap
+  /// answers in a frame instead of waiting for the network (Doherty
+  /// threshold). If saving fails the heart goes back and the error is
+  /// rethrown for the caller to report.
   Future<void> toggleFavorite(String videoId) async {
-    final next = await _supabase.toggleFavorite(videoId);
-    final current = state.value ?? const [];
+    final video = (state.value ?? const <Video>[])
+        .where((v) => v.id == videoId)
+        .firstOrNull;
+    final wanted = !(video?.isFavorite ?? false);
+    if (video != null) _setFavorite(videoId, wanted);
+    try {
+      final next = await _supabase.toggleFavorite(videoId);
+      if (video == null || next != wanted) _setFavorite(videoId, next);
+    } catch (_) {
+      if (video != null) _setFavorite(videoId, !wanted);
+      rethrow;
+    }
+  }
+
+  void _setFavorite(String videoId, bool value) {
+    final current = state.value ?? const <Video>[];
     state = AsyncValue.data([
       for (final v in current)
-        if (v.id == videoId) v.copyWith(isFavorite: next) else v,
+        if (v.id == videoId) v.copyWith(isFavorite: value) else v,
     ]);
   }
 

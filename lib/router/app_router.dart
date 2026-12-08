@@ -12,6 +12,7 @@ import '../screens/premium_screen.dart';
 import '../screens/playlist_detail_screen.dart';
 import '../screens/playlists_screen.dart';
 import '../screens/welcome_screen.dart';
+import '../theme/app_motion.dart';
 
 /// Single source of truth for navigation. Routes change based on whether the
 /// user has a valid session.
@@ -65,7 +66,33 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           ),
         ],
       ),
-      GoRoute(path: '/player', builder: (_, __) => const PlayerScreen()),
+      // The player rises from the bottom edge, where the mini player and
+      // the tapped row are (origin awareness), and is not opaque, so dragging
+      // it down reveals the library underneath.
+      GoRoute(
+        path: '/player',
+        pageBuilder: (_, state) => CustomTransitionPage(
+          key: state.pageKey,
+          opaque: false,
+          transitionDuration: AppMotion.standard,
+          reverseTransitionDuration: AppMotion.quick,
+          child: const PlayerScreen(),
+          transitionsBuilder: (context, animation, _, child) {
+            if (AppMotion.reduced(context)) {
+              return FadeTransition(opacity: animation, child: child);
+            }
+            return SlideTransition(
+              position: Tween(begin: const Offset(0, 1), end: Offset.zero)
+                  .animate(CurvedAnimation(
+                parent: animation,
+                curve: AppMotion.enter,
+                reverseCurve: AppMotion.exit,
+              )),
+              child: child,
+            );
+          },
+        ),
+      ),
       GoRoute(path: '/import', builder: (_, __) => const ImportScreen()),
       GoRoute(
         path: '/premium',
